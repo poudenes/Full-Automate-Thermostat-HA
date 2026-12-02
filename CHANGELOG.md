@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.2] - 2026-12-02
+
+### Changed
+- Card timeline: fixed high-contrast colours instead of the theme colour,
+  solid lines instead of dashed and dotted ones, and a separate amber colour
+  for the thermostat setpoint.
+- The future is shown as a soft tinted area with a "now" label instead of a
+  vertical line, and the prediction has a light gradient fill.
+- Preheat start and optimal stop are shown as labelled dots on the predicted
+  curve instead of vertical dashed lines.
+
+### Fixed
+- The "stop" marker could appear in the past while the house was already
+  coasting.
+
 ## [0.2.1] - 2026-12-02
 
 ### Added
@@ -33,6 +48,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Config and options flow, English and Dutch translations.
 - Diagnostic sensors for status, decisions and learned parameters.
 
+[0.2.2]: https://github.com/poudenes/Full-Automate-Thermostat-HA/releases/tag/v0.2.2
 [0.2.1]: https://github.com/poudenes/Full-Automate-Thermostat-HA/releases/tag/v0.2.1
 [0.2.0]: https://github.com/poudenes/Full-Automate-Thermostat-HA/releases/tag/v0.2.0
 [0.1.0]: https://github.com/poudenes/Full-Automate-Thermostat-HA/releases/tag/v0.1.0

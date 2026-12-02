@@ -10,7 +10,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.2.1";
+const CARD_VERSION = "0.2.2";
 
 const I18N = {
   en: {
@@ -55,6 +55,7 @@ const I18N = {
       comfort: "Comfort",
       now: "now",
       stop: "stop",
+      start: "start",
     },
     learning: "What the model learned",
     confidence: "Confidence",
@@ -112,6 +113,7 @@ const I18N = {
       comfort: "Comfort",
       now: "nu",
       stop: "stop",
+      start: "start",
     },
     learning: "Wat het model geleerd heeft",
     confidence: "Zekerheid",
@@ -617,6 +619,13 @@ class AutoThermostatCard extends HTMLElement {
       });
       return `<path class="${cls}" d="${d}"/>`;
     };
+    const area = (pts, cls) => {
+      if (pts.length < 2) return "";
+      let d = `M${x(pts[0].t)},${plotBottom}`;
+      for (const p of pts) d += `L${x(clampT(p.t))},${y(p.v)}`;
+      d += `L${x(clampT(pts[pts.length - 1].t))},${plotBottom}Z`;
+      return `<path class="${cls}" d="${d}"/>`;
+    };
     const extendToNow = (pts) =>
       pts.length ? [...pts, { t: now, v: pts[pts.length - 1].v }] : pts;
 
@@ -646,16 +655,26 @@ class AutoThermostatCard extends HTMLElement {
       ? `<line class="ref" x1="${pad.l}" x2="${W - pad.r}" y1="${y(num(a.comfort_temp))}" y2="${y(num(a.comfort_temp))}"/>`
       : "";
 
+    // the future gets a soft tint instead of a vertical "now" line
+    const future = `<rect class="future" x="${x(now)}" y="${pad.t}" width="${W - pad.r - x(now)}" height="${plotBottom - pad.t}"/>`;
+    const pill = (px, label, cls) => {
+      const w = label.length * 6.6 + 14;
+      const left = Math.min(Math.max(px - w / 2, pad.l), W - pad.r - w);
+      return `<g class="pill ${cls}"><rect x="${left}" y="${pad.t - 13}" width="${w}" height="17" rx="8.5"/>
+              <text x="${left + w / 2}" y="${pad.t - 1}" text-anchor="middle">${label}</text></g>`;
+    };
+    // a labelled dot on the predicted curve
+    const event = (t, label, cls) => {
+      const v = valueAt(prediction, t);
+      if (v === null) return "";
+      return `<circle class="event ${cls}" cx="${x(t)}" cy="${y(v)}" r="5.5"/>${pill(x(t), label, cls)}`;
+    };
     const markers = [];
-    markers.push(`<line class="now" x1="${x(now)}" x2="${x(now)}" y1="${pad.t - 4}" y2="${plotBottom}"/>
-                  <text class="now-label" x="${x(now)}" y="${pad.t - 2}" text-anchor="middle">${T.now}</text>`);
-    if (planned) {
-      markers.push(`<line class="marker heat" x1="${x(planned[0])}" x2="${x(planned[0])}" y1="${pad.t}" y2="${plotBottom}"/>`);
+    if (planned && planned[0] > now) markers.push(event(planned[0], T.start, "heat"));
+    if (a.in_comfort && stop !== null && next !== null && stop > now && stop < next - 60000) {
+      markers.push(event(stop, T.stop, "coast"));
     }
-    if (a.in_comfort && stop !== null && next !== null && stop < next - 60000 && stop > t0) {
-      markers.push(`<line class="marker coast" x1="${x(stop)}" x2="${x(stop)}" y1="${pad.t}" y2="${plotBottom}"/>
-                    <text class="marker-label" x="${x(stop) + 4}" y="${pad.t + 12}">${T.stop}</text>`);
-    }
+    markers.push(pill(x(now), T.now, "now"));
 
     const lastInside = hist.inside.length ? hist.inside[hist.inside.length - 1] : null;
     const dot = num(a.t_in) !== null
@@ -669,13 +688,21 @@ class AutoThermostatCard extends HTMLElement {
     return `
       <div class="chart">
         <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="svg">
+          <defs>
+            <linearGradient id="at-pred" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" stop-color="var(--at-inside)" stop-opacity="0.16"/>
+              <stop offset="1" stop-color="var(--at-inside)" stop-opacity="0"/>
+            </linearGradient>
+          </defs>
           ${comfortBands}
+          ${future}
           ${grid}
           ${comfortLine}
           ${line(extendToNow(hist.setpoint), "setpoint", true)}
           ${line(extendToNow(hist.target), "target", true)}
           ${line(extendToNow(hist.outside), "outside")}
           ${line(hist.inside, "inside")}
+          ${area(prediction, "predicted-area")}
           ${line(prediction, "predicted")}
           ${heatStrips}${plannedStrip}${comfortStrips}
           ${markers.join("")}
@@ -792,13 +819,14 @@ class AutoThermostatCard extends HTMLElement {
 
 const STYLE = `
   :host {
-    --at-heat: #ff7043;
-    --at-cool: #42a5f5;
-    --at-inside: var(--primary-color, #03a9f4);
-    --at-outside: #78909c;
-    --at-target: #ab47bc;
-    --at-comfort: #66bb6a;
-    --at-coast: #26a69a;
+    --at-heat: #ff6e40;
+    --at-cool: #40a9ff;
+    --at-inside: #29b6f6;
+    --at-outside: #8fa3ad;
+    --at-setpoint: #ffb300;
+    --at-target: #d946ef;
+    --at-comfort: #4caf50;
+    --at-coast: #14b8a6;
   }
   ha-card { overflow: hidden; }
   .wrap { padding: 16px; display: flex; flex-direction: column; gap: 18px; container-type: inline-size; }
@@ -869,27 +897,32 @@ const STYLE = `
 
   .chart { position: relative; }
   .svg { width: 100%; height: auto; display: block; overflow: visible; }
-  .svg .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: 1; vector-effect: non-scaling-stroke; }
-  .svg .grid.v { stroke-dasharray: 2 4; }
+  .svg .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: 1; opacity: .6; }
+  .svg .grid.v { opacity: .35; }
   .svg .axis { fill: var(--secondary-text-color); font-size: 12px; }
-  .svg .comfort { fill: color-mix(in srgb, var(--at-comfort) 9%, transparent); }
-  .svg .ref { stroke: var(--at-comfort); stroke-dasharray: 6 6; stroke-width: 1; opacity: .7; vector-effect: non-scaling-stroke; }
-  .svg path { fill: none; vector-effect: non-scaling-stroke; stroke-linejoin: round; stroke-linecap: round; }
-  .svg .inside { stroke: var(--at-inside); stroke-width: 2.6; }
-  .svg .predicted { stroke: var(--at-inside); stroke-width: 2.4; stroke-dasharray: 7 5; opacity: .85; }
-  .svg .outside { stroke: var(--at-outside); stroke-width: 1.6; opacity: .9; }
-  .svg .setpoint { stroke: var(--secondary-text-color); stroke-width: 1.4; stroke-dasharray: 3 3; }
-  .svg .target { stroke: var(--at-target); stroke-width: 1.6; opacity: .8; }
+  .svg .comfort { fill: var(--at-comfort); opacity: .13; }
+  .svg .future { fill: var(--primary-text-color); opacity: .045; }
+  .svg .ref { stroke: var(--at-comfort); stroke-width: 1.2; opacity: .55; }
+  .svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+  .svg .inside { stroke: var(--at-inside); stroke-width: 3; }
+  .svg .predicted { stroke: var(--at-inside); stroke-width: 2.6; opacity: .6; }
+  .svg .predicted-area { fill: url(#at-pred); stroke: none; }
+  .svg .outside { stroke: var(--at-outside); stroke-width: 2.2; }
+  .svg .setpoint { stroke: var(--at-setpoint); stroke-width: 2.2; }
+  .svg .target { stroke: var(--at-target); stroke-width: 2.2; }
   .svg .heat { fill: var(--at-heat); }
-  .svg .planned { fill: none; stroke: var(--at-heat); stroke-width: 1.5; stroke-dasharray: 4 3; vector-effect: non-scaling-stroke; }
-  .svg .comfort-strip { fill: color-mix(in srgb, var(--at-comfort) 55%, transparent); }
-  .svg .now { stroke: var(--primary-text-color); stroke-width: 1.2; opacity: .55; vector-effect: non-scaling-stroke; }
-  .svg .now-label { fill: var(--secondary-text-color); font-size: 11px; }
-  .svg .marker { stroke-width: 1.4; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
-  .svg .marker.heat { stroke: var(--at-heat); fill: none; }
-  .svg .marker.coast { stroke: var(--at-coast); }
-  .svg .marker-label { fill: var(--at-coast); font-size: 11px; }
-  .svg .dot { fill: var(--at-inside); stroke: var(--card-background-color, #fff); stroke-width: 2.5; }
+  .svg .planned { fill: color-mix(in srgb, var(--at-heat) 35%, transparent); stroke: var(--at-heat); stroke-width: 1.2; }
+  .svg .comfort-strip { fill: var(--at-comfort); opacity: .8; }
+  .svg .event { stroke: var(--card-background-color, #fff); stroke-width: 2.5; }
+  .svg .event.heat { fill: var(--at-heat); }
+  .svg .event.coast { fill: var(--at-coast); }
+  .svg .pill rect { fill: var(--pill, var(--secondary-text-color)); }
+  .svg .pill text { fill: #fff; font-size: 11px; font-weight: 600; }
+  .svg .pill.now { --pill: color-mix(in srgb, var(--primary-text-color) 55%, transparent); }
+  .svg .pill.now text { fill: var(--card-background-color, #fff); }
+  .svg .pill.heat { --pill: var(--at-heat); }
+  .svg .pill.coast { --pill: var(--at-coast); }
+  .svg .dot { fill: var(--at-inside); stroke: var(--card-background-color, #fff); stroke-width: 3; }
   .svg .cursor { stroke: var(--primary-text-color); stroke-width: 1; opacity: .35; vector-effect: non-scaling-stroke; }
   .svg .hit { fill: transparent; cursor: crosshair; }
   .tooltip {
@@ -903,16 +936,16 @@ const STYLE = `
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.75em; color: var(--secondary-text-color); margin-top: 6px; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
   .legend i { display: inline-block; }
-  .legend .l { width: 18px; height: 0; border-top: 2.5px solid; }
+  .legend .l { width: 18px; height: 0; border-top: 3px solid; border-radius: 2px; }
   .legend .l.inside { border-color: var(--at-inside); }
-  .legend .l.predicted { border-color: var(--at-inside); border-top-style: dashed; }
+  .legend .l.predicted { border-color: color-mix(in srgb, var(--at-inside) 60%, transparent); }
   .legend .l.outside { border-color: var(--at-outside); }
-  .legend .l.setpoint { border-color: var(--secondary-text-color); border-top-style: dotted; }
+  .legend .l.setpoint { border-color: var(--at-setpoint); }
   .legend .l.target { border-color: var(--at-target); }
   .legend .b { width: 14px; height: 8px; border-radius: 2px; }
   .legend .b.heat { background: var(--at-heat); }
-  .legend .b.planned { border: 1.5px dashed var(--at-heat); box-sizing: border-box; }
-  .legend .b.comfort { background: color-mix(in srgb, var(--at-comfort) 55%, transparent); }
+  .legend .b.planned { background: color-mix(in srgb, var(--at-heat) 35%, transparent); border: 1.2px solid var(--at-heat); box-sizing: border-box; }
+  .legend .b.comfort { background: color-mix(in srgb, var(--at-comfort) 80%, transparent); }
 
   .section-title { font-weight: 600; color: var(--primary-text-color); margin-bottom: 10px; }
   .learn-grid { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; }
