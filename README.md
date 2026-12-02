@@ -165,6 +165,70 @@ survives restarts.
 
 ---
 
+## Dashboard card
+
+The integration ships its own dashboard card. It is loaded automatically: no
+extra HACS frontend download and no resource to add.
+
+![Full Automate Thermostat card](docs/card.png)
+
+The card shows the whole process in one view:
+
+- **Header**: inside, outside, controller target and thermostat setpoint, the
+  status and reason, and the next planned action in plain language
+  (for example *"Preheat starts at 05:42 (in 6 h 12 min), comfort 20.0° at 07:00"*).
+  The *Active control* switch is built in.
+- **Timeline**: the last 12 hours from history and the next 12 hours from the
+  model. It shows the inside temperature and the prediction, the outside
+  temperature, the thermostat setpoint, the controller target, comfort periods,
+  when the heating was on, and the planned preheat window. Hover for values.
+- **Learning**: model confidence, learning progress for cooling and heating
+  samples, and the learned parameters (heat loss, heating power, half-life of
+  cooling, maximum reachable temperature, current heat-up time).
+
+Add it via **Edit dashboard → Add card → Full Automate Thermostat**, or in YAML:
+
+```yaml
+type: custom:auto-thermostat-card
+```
+
+All options are optional:
+
+| Option | Default | Description |
+|---|---|---|
+| `entity` | auto-detected | The integration's *Status* sensor |
+| `switch` | auto-detected | The *Active control* switch |
+| `title` | `Smart heating` | Card title |
+| `hours_past` | `12` | Hours of history in the timeline |
+| `hours_future` | `12` | Hours of prediction in the timeline |
+| `show_header` | `true` | Show the header section |
+| `show_chart` | `true` | Show the timeline |
+| `show_learning` | `true` | Show the learning section |
+
+Use the `show_*` options to split the card into several cards, for example a
+compact header on the main dashboard and the timeline and learning section on
+a separate view:
+
+```yaml
+type: vertical-stack
+cards:
+  - type: custom:auto-thermostat-card
+    show_chart: false
+    show_learning: false
+  - type: custom:auto-thermostat-card
+    show_header: false
+    hours_past: 24
+    hours_future: 12
+```
+
+The card follows the Home Assistant language (English and Dutch included) and
+theme (light and dark).
+
+> After updating the integration, refresh your browser (or clear the app
+> cache) if the card does not show the latest version.
+
+---
+
 ## Troubleshooting
 
 Enable debug logging to see every learning sample and decision:

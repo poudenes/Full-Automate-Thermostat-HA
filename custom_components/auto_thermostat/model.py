@@ -33,6 +33,10 @@ INITIAL_COVARIANCE = 1.0
 MAX_RATE = 6.0  # °C/h, anything faster is a door/sun/oven disturbance
 MIN_DELTA_IN_OUT = 2.0  # °C, too little driving force to learn k
 
+# Samples of each kind needed before the model is considered trained.
+COOLING_SAMPLES_TARGET = 48
+HEATING_SAMPLES_TARGET = 24
+
 
 @dataclass
 class ThermalModel:
@@ -139,8 +143,8 @@ class ThermalModel:
     @property
     def confidence(self) -> float:
         """0..1, grows with the amount of data of both kinds and low error."""
-        cool = min(self.cooling_samples / 48, 1.0)
-        heat = min(self.heating_samples / 24, 1.0)
+        cool = min(self.cooling_samples / COOLING_SAMPLES_TARGET, 1.0)
+        heat = min(self.heating_samples / HEATING_SAMPLES_TARGET, 1.0)
         fit = 1.0 / (1.0 + self.mse)
         return round(min(cool, heat) * fit, 3)
 

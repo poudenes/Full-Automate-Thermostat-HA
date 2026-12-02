@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.2.0] - 2026-12-02
+
+### Added
+- Built-in dashboard card `custom:auto-thermostat-card`, registered
+  automatically: status, next action, 24 h timeline with history and model
+  prediction, learning progress and learned parameters. English and Dutch,
+  light and dark theme, hover tooltip, built-in *Active control* toggle.
+- The Status sensor exposes all data the card needs as attributes (excluded
+  from the recorder database).
+
 ## [0.1.0] - 2026-12-02
 
 ### Added
@@ -17,4 +27,5 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Config and options flow, English and Dutch translations.
 - Diagnostic sensors for status, decisions and learned parameters.
 
+[0.2.0]: https://github.com/poudenes/Full-Automate-Thermostat-HA/releases/tag/v0.2.0
 [0.1.0]: https://github.com/poudenes/Full-Automate-Thermostat-HA/releases/tag/v0.1.0
