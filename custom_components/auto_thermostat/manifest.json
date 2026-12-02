@@ -1,0 +1,13 @@
+{
+  "domain": "auto_thermostat",
+  "name": "Full Automate Thermostat",
+  "codeowners": ["@poudenes"],
+  "config_flow": true,
+  "dependencies": [],
+  "documentation": "https://github.com/poudenes/Full-Automate-Thermostat-HA",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/poudenes/Full-Automate-Thermostat-HA/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

@@ -1,0 +1,92 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Entities",
+        "data": {
+          "climate_entity": "Thermostat",
+          "inside_sensor": "Inside temperature sensor",
+          "outside_sensor": "Outside temperature sensor",
+          "heating_sensor": "Heating sensor (1 = boiler on, 0 = off)",
+          "schedule_entity": "Comfort schedule (schedule helper)"
+        }
+      },
+      "tuning": {
+        "title": "Comfort and learning",
+        "data": {
+          "comfort_temp": "Comfort temperature",
+          "eco_temp": "Eco temperature",
+          "allowed_drop": "Allowed drop before comfort ends (optimal stop)",
+          "max_preheat_hours": "Maximum preheat time",
+          "learning_window_minutes": "Learning window",
+          "min_confidence": "Minimum model confidence before taking control (0-1)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "This thermostat is already configured"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Settings",
+        "data": {
+          "climate_entity": "Thermostat",
+          "inside_sensor": "Inside temperature sensor",
+          "outside_sensor": "Outside temperature sensor",
+          "heating_sensor": "Heating sensor (1 = boiler on, 0 = off)",
+          "schedule_entity": "Comfort schedule (schedule helper)",
+          "comfort_temp": "Comfort temperature",
+          "eco_temp": "Eco temperature",
+          "allowed_drop": "Allowed drop before comfort ends (optimal stop)",
+          "max_preheat_hours": "Maximum preheat time",
+          "learning_window_minutes": "Learning window",
+          "min_confidence": "Minimum model confidence before taking control (0-1)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status"
+      },
+      "target_setpoint": {
+        "name": "Target setpoint"
+      },
+      "reason": {
+        "name": "Reason"
+      },
+      "preheat_start": {
+        "name": "Preheat start"
+      },
+      "preheat_duration": {
+        "name": "Preheat duration"
+      },
+      "optimal_stop": {
+        "name": "Optimal stop"
+      },
+      "heat_up_time_now": {
+        "name": "Heat-up time to comfort now"
+      },
+      "heat_loss_coefficient": {
+        "name": "Heat loss coefficient"
+      },
+      "heating_power": {
+        "name": "Heating power"
+      },
+      "confidence": {
+        "name": "Model confidence"
+      },
+      "learning_samples": {
+        "name": "Learning samples"
+      }
+    },
+    "switch": {
+      "active_control": {
+        "name": "Active control"
+      }
+    }
+  }
+}

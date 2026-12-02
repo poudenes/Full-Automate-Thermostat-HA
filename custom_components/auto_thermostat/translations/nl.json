@@ -1,0 +1,92 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Entiteiten",
+        "data": {
+          "climate_entity": "Thermostaat",
+          "inside_sensor": "Binnentemperatuur sensor",
+          "outside_sensor": "Buitentemperatuur sensor",
+          "heating_sensor": "Stook-sensor (1 = ketel aan, 0 = uit)",
+          "schedule_entity": "Comfortschema (schedule helper)"
+        }
+      },
+      "tuning": {
+        "title": "Comfort en leren",
+        "data": {
+          "comfort_temp": "Comforttemperatuur",
+          "eco_temp": "Eco-temperatuur",
+          "allowed_drop": "Toegestane daling voor einde comfort (optimal stop)",
+          "max_preheat_hours": "Maximale voorverwarmtijd",
+          "learning_window_minutes": "Leervenster",
+          "min_confidence": "Minimale modelzekerheid voordat er gestuurd wordt (0-1)"
+        }
+      }
+    },
+    "abort": {
+      "already_configured": "Deze thermostaat is al ingesteld"
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Instellingen",
+        "data": {
+          "climate_entity": "Thermostaat",
+          "inside_sensor": "Binnentemperatuur sensor",
+          "outside_sensor": "Buitentemperatuur sensor",
+          "heating_sensor": "Stook-sensor (1 = ketel aan, 0 = uit)",
+          "schedule_entity": "Comfortschema (schedule helper)",
+          "comfort_temp": "Comforttemperatuur",
+          "eco_temp": "Eco-temperatuur",
+          "allowed_drop": "Toegestane daling voor einde comfort (optimal stop)",
+          "max_preheat_hours": "Maximale voorverwarmtijd",
+          "learning_window_minutes": "Leervenster",
+          "min_confidence": "Minimale modelzekerheid voordat er gestuurd wordt (0-1)"
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "status": {
+        "name": "Status"
+      },
+      "target_setpoint": {
+        "name": "Gewenst setpoint"
+      },
+      "reason": {
+        "name": "Reden"
+      },
+      "preheat_start": {
+        "name": "Start voorverwarmen"
+      },
+      "preheat_duration": {
+        "name": "Duur voorverwarmen"
+      },
+      "optimal_stop": {
+        "name": "Optimaal stoppen"
+      },
+      "heat_up_time_now": {
+        "name": "Opwarmtijd naar comfort nu"
+      },
+      "heat_loss_coefficient": {
+        "name": "Warmteverliescoëfficiënt"
+      },
+      "heating_power": {
+        "name": "Verwarmingsvermogen"
+      },
+      "confidence": {
+        "name": "Modelzekerheid"
+      },
+      "learning_samples": {
+        "name": "Leermonsters"
+      }
+    },
+    "switch": {
+      "active_control": {
+        "name": "Actief sturen"
+      }
+    }
+  }
+}
