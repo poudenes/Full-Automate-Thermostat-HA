@@ -1,3 +1,5 @@
+<p align="center"><img src="custom_components/auto_thermostat/brand/logo@2x.png" alt="Full Automate Thermostat" width="420"></p>
+
 # Full Automate Thermostat
 
 [![HACS Custom](https://img.shields.io/badge/HACS-Custom-41BDF5.svg)](https://hacs.xyz/docs/faq/custom_repositories)
@@ -55,7 +57,7 @@ confidence is above the configured minimum.
 
 ## Requirements
 
-- Home Assistant 2024.12 or newer.
+- Home Assistant 2024.12 or newer (2026.3 or newer to show the integration icon).
 - A `climate` entity that accepts a target temperature (tested with Google Nest).
 - Four inputs:
 
