@@ -3,29 +3,26 @@
  *
  * A thermostat card in three layouts:
  *   compact: one row with a stepper and icon menus
- *   normal:  dial, mode buttons, presets and the smart control
- *   extra:   large dial, all controls, the smart controller and the last 24 hours
+ *   normal:  dial, measured values, mode and preset buttons
+ *   extra:   large dial, all controls and the last 24 hours
  *
- * Works with any climate entity. When the auto_thermostat integration is set
- * up for the same thermostat, its controller state is shown as well.
+ * Works with any climate entity. The smart controller has its own card
+ * (auto-thermostat-card).
  *
  * Plain web component, no build step and no external dependencies.
  */
 
 (() => {
-const CARD_VERSION = "0.3.0";
+const CARD_VERSION = "0.3.1";
 
 const I18N = {
   en: {
     inside: "Inside",
-    outside: "Outside",
     humidity: "Humidity",
-    target: "Controller target",
-    target_short: "Target",
     setpoint: "Setpoint",
-    heat_up: "Heat-up to comfort",
     heating_24h: "Heating, last 24 h",
     avg_24h: "Average, last 24 h",
+    range_24h: "Min – max, last 24 h",
     mode: "Mode",
     preset_label: "Preset",
     fan: "Fan",
@@ -33,21 +30,12 @@ const I18N = {
     target_humidity: "Target humidity",
     low: "Low",
     high: "High",
-    smart: "Smart control",
-    active_control: "Active control",
     last_24h: "Last 24 hours",
-    manual_note: "A manual change pauses the controller until the next schedule change.",
-    shadow_note: "Shadow mode: the controller watches and learns, but does not change the thermostat.",
     eco_note: "The thermostat uses its own eco temperatures.",
     no_entity: "No climate entity found.",
     unavailable: "Unavailable",
-    in: "in {d}",
     h_unit: "h",
     min_unit: "min",
-    preheat_start: "Preheat start",
-    optimal_stop: "Optimal stop",
-    next_change: "Next schedule change",
-    confidence: "Model confidence",
     action: {
       heating: "Heating", idle: "Idle", off: "Off", cooling: "Cooling",
       drying: "Drying", fan: "Fan", preheating: "Preheating", defrosting: "Defrosting",
@@ -60,32 +48,14 @@ const I18N = {
       none: "None", home: "Home", away: "Away", eco: "Eco", sleep: "Sleep",
       comfort: "Comfort", boost: "Boost", activity: "Activity",
     },
-    status: {
-      shadow: "Shadow mode", learning: "Learning", active: "Active",
-      manual_override: "Manual override", thermostat_not_heating: "Thermostat off",
-      waiting_for_sensors: "Waiting for sensors",
-    },
-    reason: { eco: "Eco", preheat: "Preheating", comfort: "Comfort", optimal_stop: "Coasting" },
-    next: {
-      preheat_at: "Preheat starts at {t} ({in}), comfort {c} at {at}",
-      preheating: "Preheating now, {c} at {at}",
-      stop_at: "Heating stops early at {t}, comfort until {at}",
-      comfort_until: "Comfort {c} until {at}",
-      coasting: "Heating off, the house coasts until {at}",
-      eco: "Eco {e}, no comfort period planned",
-      unreachable: "Comfort {c} is not reachable at this outdoor temperature",
-    },
   },
   nl: {
     inside: "Binnen",
-    outside: "Buiten",
     humidity: "Vochtigheid",
-    target: "Doel van de regeling",
-    target_short: "Doel",
     setpoint: "Setpoint",
-    heat_up: "Opwarmen naar comfort",
     heating_24h: "Gestookt, laatste 24 u",
     avg_24h: "Gemiddeld, laatste 24 u",
+    range_24h: "Min – max, laatste 24 u",
     mode: "Modus",
     preset_label: "Voorinstelling",
     fan: "Ventilator",
@@ -93,21 +63,12 @@ const I18N = {
     target_humidity: "Doelvochtigheid",
     low: "Laag",
     high: "Hoog",
-    smart: "Slimme regeling",
-    active_control: "Actief sturen",
     last_24h: "Laatste 24 uur",
-    manual_note: "Een handmatige wijziging pauzeert de regeling tot de volgende schemawissel.",
-    shadow_note: "Schaduwmodus: de regeling kijkt mee en leert, maar past de thermostaat niet aan.",
     eco_note: "De thermostaat gebruikt zijn eigen eco-temperaturen.",
     no_entity: "Geen klimaat-entiteit gevonden.",
     unavailable: "Niet beschikbaar",
-    in: "over {d}",
     h_unit: "u",
     min_unit: "min",
-    preheat_start: "Start voorverwarmen",
-    optimal_stop: "Optimaal stoppen",
-    next_change: "Volgende schemawissel",
-    confidence: "Zekerheid model",
     action: {
       heating: "Verwarmen", idle: "Inactief", off: "Uit", cooling: "Koelen",
       drying: "Drogen", fan: "Ventileren", preheating: "Voorverwarmen", defrosting: "Ontdooien",
@@ -120,34 +81,15 @@ const I18N = {
       none: "Geen", home: "Thuis", away: "Afwezig", eco: "Eco", sleep: "Slapen",
       comfort: "Comfort", boost: "Boost", activity: "Activiteit",
     },
-    status: {
-      shadow: "Schaduwmodus", learning: "Leert nog", active: "Actief",
-      manual_override: "Handmatig aangepast", thermostat_not_heating: "Thermostaat uit",
-      waiting_for_sensors: "Wacht op sensoren",
-    },
-    reason: { eco: "Eco", preheat: "Voorverwarmen", comfort: "Comfort", optimal_stop: "Uitlopen" },
-    next: {
-      preheat_at: "Voorverwarmen start om {t} ({in}), comfort {c} om {at}",
-      preheating: "Nu aan het voorverwarmen, {c} om {at}",
-      stop_at: "Stookt niet meer na {t}, comfort tot {at}",
-      comfort_until: "Comfort {c} tot {at}",
-      coasting: "Ketel uit, het huis loopt uit tot {at}",
-      eco: "Eco {e}, geen comfortperiode gepland",
-      unreachable: "Comfort {c} is bij deze buitentemperatuur niet haalbaar",
-    },
   },
 };
 
 const FORM_LABELS = {
   en: {
     entity: "Thermostat", mode: "Layout", name: "Name",
-    status_entity: "Full Automate Thermostat status sensor (optional)",
-    show_controller: "Show the smart controller",
   },
   nl: {
     entity: "Thermostaat", mode: "Weergave", name: "Naam",
-    status_entity: "Full Automate Thermostat status-sensor (optioneel)",
-    show_controller: "Toon de slimme regeling",
   },
 };
 
@@ -215,9 +157,6 @@ function ramp(f) {
   return "rgb(255,87,34)";
 }
 
-function fmt(template, values) {
-  return template.replace(/\{(\w+)\}/g, (_, key) => (key in values ? values[key] : ""));
-}
 
 function num(value) {
   if (value === null || value === undefined || value === "") return null;
@@ -225,11 +164,6 @@ function num(value) {
   return Number.isFinite(n) ? n : null;
 }
 
-function toMs(value) {
-  if (value === null || value === undefined || value === "") return null;
-  const ms = new Date(value).getTime();
-  return Number.isFinite(ms) ? ms : null;
-}
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
@@ -263,11 +197,6 @@ class AutoThermostatControlCard extends HTMLElement {
           },
         },
         { name: "name", selector: { text: {} } },
-        {
-          name: "status_entity",
-          selector: { entity: { domain: "sensor", integration: "auto_thermostat" } },
-        },
-        { name: "show_controller", selector: { boolean: {} } },
       ],
       computeLabel: (schema) => {
         const lang = (document.querySelector("home-assistant")?.hass?.language || "en").slice(0, 2);
@@ -281,11 +210,8 @@ class AutoThermostatControlCard extends HTMLElement {
     if (!MODES.includes(mode)) {
       throw new Error(`mode must be one of: ${MODES.join(", ")}`);
     }
-    this._config = { show_controller: true, ...(config || {}), mode };
+    this._config = { ...(config || {}), mode };
     this._climateId = null;
-    this._statusId = null;
-    this._switchId = null;
-    this._discovered = false;
     this._history = null;
     this._historyFetched = 0;
     this._pending = null;
@@ -298,10 +224,11 @@ class AutoThermostatControlCard extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._t = I18N[(hass.language || "en").slice(0, 2)] || I18N.en;
-    if (!this._discovered) this._discover();
+    if (!this._climateId || !hass.states[this._climateId]) {
+      this._climateId =
+        this._config.entity || Object.keys(hass.states).find((id) => id.startsWith("climate.")) || null;
+    }
     const cs = this._climateId ? hass.states[this._climateId] : null;
-    const ss = this._statusId ? hass.states[this._statusId] : null;
-    const sw = this._switchId ? hass.states[this._switchId] : null;
 
     // drop an optimistic value once the thermostat reports it, or after 10 s
     if (this._pending && !this._commitTimer && cs) {
@@ -314,10 +241,8 @@ class AutoThermostatControlCard extends HTMLElement {
       }
     }
 
-    if (cs !== this._lastClimate || ss !== this._lastStatus || sw !== this._lastSwitch) {
+    if (cs !== this._lastClimate) {
       this._lastClimate = cs;
-      this._lastStatus = ss;
-      this._lastSwitch = sw;
       if (!this._dragging) this._render();
     }
     if (
@@ -347,46 +272,6 @@ class AutoThermostatControlCard extends HTMLElement {
     if (this._resizeObserver && this._wrap) this._resizeObserver.observe(this._wrap);
   }
 
-  /* ------------------------------------------------------------ discovery */
-  _discover() {
-    const hass = this._hass;
-    const regs = hass.entities || {};
-    const reg = Object.values(regs);
-    this._discovered = true;
-
-    if (this._config.status_entity) {
-      this._statusId = this._config.status_entity;
-    } else {
-      const statuses = reg.filter(
-        (e) => e.platform === "auto_thermostat" && e.translation_key === "status"
-      );
-      // prefer the controller of the configured thermostat
-      const match = statuses.find(
-        (e) => hass.states[e.entity_id]?.attributes.climate_entity === this._config.entity
-      );
-      const found = match || (!this._config.entity ? statuses[0] : null);
-      this._statusId = found ? found.entity_id : null;
-    }
-    const status = this._statusId ? hass.states[this._statusId] : null;
-
-    this._climateId =
-      this._config.entity ||
-      status?.attributes.climate_entity ||
-      Object.keys(hass.states).find((id) => id.startsWith("climate.")) ||
-      null;
-
-    if (this._statusId) {
-      const deviceId = regs[this._statusId]?.device_id;
-      const sw = reg.find(
-        (e) =>
-          e.platform === "auto_thermostat" &&
-          e.translation_key === "active_control" &&
-          (!deviceId || e.device_id === deviceId)
-      );
-      this._switchId = sw ? sw.entity_id : null;
-    }
-    if (!this._climateId || !hass.states[this._climateId]) this._discovered = false;
-  }
 
   /* -------------------------------------------------------------- history */
   async _fetchHistory() {
@@ -543,41 +428,6 @@ class AutoThermostatControlCard extends HTMLElement {
     return mm ? `${hh} ${T.h_unit} ${mm} ${T.min_unit}` : `${hh} ${T.h_unit}`;
   }
 
-  _nextAction(a) {
-    const T = this._t.next;
-    const now = Date.now();
-    const next = toMs(a.next_change);
-    const preheat = toMs(a.preheat_start);
-    const stop = toMs(a.stop_at);
-    const c = this._temp(a.comfort_temp);
-    const e = this._temp(a.eco_temp);
-    const at = next !== null ? this._time(next) : "–";
-    switch (a.reason) {
-      case "preheat":
-        return { icon: "mdi:fire", text: fmt(T.preheating, { c, at }), tone: "heat" };
-      case "optimal_stop":
-        return { icon: "mdi:sine-wave", text: fmt(T.coasting, { at }), tone: "coast" };
-      case "comfort":
-        if (stop !== null && next !== null && stop < next - 60000) {
-          return { icon: "mdi:timer-sand", text: fmt(T.stop_at, { t: this._time(stop), at }), tone: "comfort" };
-        }
-        return { icon: "mdi:sofa", text: fmt(T.comfort_until, { c, at }), tone: "comfort" };
-      default:
-        if (next === null) return { icon: "mdi:leaf", text: fmt(T.eco, { e }), tone: "idle" };
-        if (preheat === null) return { icon: "mdi:alert", text: fmt(T.unreachable, { c }), tone: "warn" };
-        return {
-          icon: "mdi:clock-start",
-          text: fmt(T.preheat_at, {
-            t: this._time(preheat),
-            in: fmt(this._t.in, { d: this._duration(preheat - now) }),
-            c,
-            at,
-          }),
-          tone: "idle",
-        };
-    }
-  }
-
   /* -------------------------------------------------------------- actions */
   _call(service, data) {
     return this._hass.callService("climate", service, { entity_id: this._climateId, ...data });
@@ -689,11 +539,6 @@ class AutoThermostatControlCard extends HTMLElement {
       }
       case "menu":
         this._openMenu(value);
-        break;
-      case "control":
-        if (this._switchId) {
-          this._hass.callService("switch", "toggle", { entity_id: this._switchId });
-        }
         break;
       case "more-info":
         this._moreInfo(value);
@@ -857,17 +702,6 @@ class AutoThermostatControlCard extends HTMLElement {
       curMark = `<circle class="cur" cx="${x}" cy="${y}" r="5.5"/>`;
     }
 
-    // the smart controller's target
-    let ctrlMark = "";
-    const status = this._statusId ? this._hass.states[this._statusId] : null;
-    const ctrl = status && this._config.show_controller ? num(status.attributes.target_setpoint) : null;
-    if (ctrl !== null && !off) {
-      const deg = ang(ctrl);
-      const [tx, ty] = pt(deg, R - 13);
-      const [bx0, by0] = pt(deg - 3.6, R - 25);
-      const [bx1, by1] = pt(deg + 3.6, R - 25);
-      ctrlMark = `<path class="ctrl" d="M${tx} ${ty}L${bx0} ${by0}L${bx1} ${by1}Z"><title>${T.target}: ${this._temp(ctrl)}</title></path>`;
-    }
 
     // knobs
     let knobs = "";
@@ -912,7 +746,6 @@ class AutoThermostatControlCard extends HTMLElement {
         ${ticks}
         <path class="track" d="${arc(START, START + SWEEP, R)}"/>
         <g class="${off ? "dim" : ""}">${colour}</g>
-        ${ctrlMark}
         ${curMark}
         <g filter="url(#knob-shadow-${size})">${knobs}</g>
       </svg>
@@ -1050,31 +883,9 @@ class AutoThermostatControlCard extends HTMLElement {
       </div>`;
   }
 
-  _controller() {
-    if (!this._config.show_controller || !this._statusId) return null;
-    const st = this._hass.states[this._statusId];
-    if (!st) return null;
-    const sw = this._switchId ? this._hass.states[this._switchId] : null;
-    return { st, a: st.attributes, active: sw ? sw.state === "on" : !!st.attributes.active };
-  }
-
-  _toggle(active, withLabel = true) {
-    if (!this._switchId) return "";
-    return `
-      <button class="toggle ${active ? "on" : ""}" data-action="control" title="${this._t.active_control}">
-        <span class="knob"></span>${withLabel ? `<span class="label">${this._t.active_control}</span>` : ""}
-      </button>`;
-  }
-
-  _chips(cs, ctrl) {
-    const T = this._t;
+_chips(cs) {
     const tone = this._tone(cs);
-    let out = `<span class="chip tone-${tone}"><ha-icon icon="${ACTION_ICONS[this._action(cs)] || "mdi:thermostat"}"></ha-icon>${esc(this._actionName(cs))}</span>`;
-    if (ctrl) {
-      out += `<span class="chip status-${ctrl.st.state}" data-action="more-info" data-value="${this._statusId}">
-                <ha-icon icon="mdi:robot-outline"></ha-icon>${T.status[ctrl.st.state] || esc(ctrl.st.state)}</span>`;
-    }
-    return out;
+    return `<span class="chip tone-${tone}"><ha-icon icon="${ACTION_ICONS[this._action(cs)] || "mdi:thermostat"}"></ha-icon>${esc(this._actionName(cs))}</span>`;
   }
 
   /* -------------------------------------------------------------- render */
@@ -1116,17 +927,15 @@ class AutoThermostatControlCard extends HTMLElement {
   }
 
   /* compact: one row */
-  _compact(cs) {
-    const T = this._t;
+_compact(cs) {
     const a = cs.attributes;
-    const ctrl = this._controller();
     const targets = this._targets(cs);
     const keys = Object.keys(targets).filter((k) => targets[k] !== null);
     const off = cs.state === "off";
     const icon = ACTION_ICONS[this._action(cs)] || "mdi:thermostat";
     const sp = !off && keys.length === 1 ? ` → ${this._temp(targets[keys[0]])}` : "";
-    const sub = `${this._temp(a.current_temperature)} · ${esc(this._actionName(cs))}${sp}`;
-    const next = ctrl ? this._nextAction(ctrl.a) : null;
+    const hum = num(a.current_humidity);
+    const sub = `${this._temp(a.current_temperature)}${hum !== null ? ` · ${Math.round(hum)}%` : ""} · ${esc(this._actionName(cs))}${sp}`;
     const lists = this._optionLists(cs);
     let stepper = "";
     if (!off && keys.length === 1) stepper = this._stepper(cs, keys[0]);
@@ -1141,44 +950,35 @@ class AutoThermostatControlCard extends HTMLElement {
         <div class="info" data-action="more-info" data-value="${this._climateId}">
           <div class="name">${esc(this._name(cs))}</div>
           <div class="sub">${sub}</div>
-          ${next ? `<div class="sub next-mini tone-${next.tone}"><ha-icon icon="${next.icon}"></ha-icon><span>${next.text}</span></div>` : ""}
         </div>
         <div class="actions">
           ${stepper}
           ${lists.map((l) => this._menuButton(l)).join("")}
-          ${ctrl && this._switchId ? `
-            <button class="icon-btn auto ${ctrl.active ? "on" : ""}" data-action="control"
-                    title="${T.active_control}: ${ctrl.active ? "on" : "off"}">
-              <ha-icon icon="${ctrl.active ? "mdi:robot" : "mdi:robot-off-outline"}"></ha-icon>
-            </button>` : ""}
         </div>
       </div>`;
   }
 
   /* normal: dial and the controls on screen */
-  _normal(cs) {
+_normal(cs) {
     const T = this._t;
     const a = cs.attributes;
-    const ctrl = this._controller();
     const lists = this._optionLists(cs);
     const hvac = lists.find((l) => l.name === "hvac");
     const preset = lists.find((l) => l.name === "preset");
     const others = lists.filter((l) => l.name === "fan" || l.name === "swing");
     const range = Object.keys(this._targets(cs)).length === 2 && cs.state !== "off";
-    const next = ctrl ? this._nextAction(ctrl.a) : null;
     const mini = (icon, label, value, cls) => `
       <div class="mini ${cls}"><ha-icon icon="${icon}"></ha-icon>
         <div><div class="mini-value">${value}</div><div class="mini-label">${label}</div></div></div>`;
     const tiles = [
       mini("mdi:home-thermometer", T.inside, this._temp(a.current_temperature), "inside"),
-      ctrl && num(ctrl.a.t_out) !== null ? mini("mdi:weather-partly-cloudy", T.outside, this._temp(ctrl.a.t_out), "outside") : "",
       num(a.current_humidity) !== null ? mini("mdi:water-percent", T.humidity, `${Math.round(num(a.current_humidity))}%`, "humidity") : "",
-      ctrl && num(ctrl.a.target_setpoint) !== null ? mini("mdi:target", T.target_short, this._temp(ctrl.a.target_setpoint), "target") : "",
+      a.hvac_action ? mini(ACTION_ICONS[this._action(cs)] || "mdi:thermostat", T.mode, esc(this._stateName(cs, cs.state)), "state") : "",
     ].join("");
     return `
       <div class="head">
         <div class="name big-name" data-action="more-info" data-value="${this._climateId}">${esc(this._name(cs))}</div>
-        <div class="chips">${this._chips(cs, ctrl)}</div>
+        <div class="chips">${this._chips(cs)}</div>
       </div>
       <div class="main">
         ${this._dial(cs, "normal")}
@@ -1189,19 +989,13 @@ class AutoThermostatControlCard extends HTMLElement {
       </div>
       ${hvac ? this._segments(hvac) : ""}
       ${preset ? this._segments(preset) : ""}
-      ${others.length || this._humidityControl(cs) ? `<div class="extras">${others.map((l) => this._menuButton(l, true)).join("")}${this._humidityControl(cs)}</div>` : ""}
-      ${ctrl ? `
-        <div class="smart-row">
-          <div class="next tone-${next.tone}"><ha-icon icon="${next.icon}"></ha-icon><span>${next.text}</span></div>
-          ${this._toggle(ctrl.active)}
-        </div>` : ""}`;
+      ${others.length || this._humidityControl(cs) ? `<div class="extras">${others.map((l) => this._menuButton(l, true)).join("")}${this._humidityControl(cs)}</div>` : ""}`;
   }
 
   /* extra: the full thermostat overview */
-  _extra(cs) {
+_extra(cs) {
     const T = this._t;
     const a = cs.attributes;
-    const ctrl = this._controller();
     const lists = this._optionLists(cs);
     const hvac = lists.find((l) => l.name === "hvac");
     const preset = lists.find((l) => l.name === "preset");
@@ -1213,6 +1007,8 @@ class AutoThermostatControlCard extends HTMLElement {
         <div class="tile-value">${value}</div><div class="tile-label">${label}</div></div>`;
     let heated = null;
     let avg = null;
+    let lo = null;
+    let hi = null;
     if (hist) {
       heated = hist.heating.reduce((sum, [s, e]) => sum + (e - s), 0);
       // time-weighted average of the measured temperature
@@ -1227,56 +1023,19 @@ class AutoThermostatControlCard extends HTMLElement {
         }
       });
       avg = span ? area / span : null;
+      const vals = hist.current.map((p) => p.v);
+      if (vals.length) {
+        lo = Math.min(...vals);
+        hi = Math.max(...vals);
+      }
     }
     const tiles = [
       tile("mdi:home-thermometer", T.inside, this._temp(a.current_temperature), "inside"),
-      ctrl && num(ctrl.a.t_out) !== null ? tile("mdi:weather-partly-cloudy", T.outside, this._temp(ctrl.a.t_out), "outside") : "",
       num(a.current_humidity) !== null ? tile("mdi:water-percent", T.humidity, `${Math.round(num(a.current_humidity))}%`, "humidity") : "",
-      ctrl && num(ctrl.a.target_setpoint) !== null ? tile("mdi:target", T.target_short, this._temp(ctrl.a.target_setpoint), "target") : "",
-      ctrl && num(ctrl.a.heat_up_minutes_now) !== null ? tile("mdi:timer-outline", T.heat_up, this._duration(num(ctrl.a.heat_up_minutes_now) * 60000), "heatup") : "",
       heated !== null ? tile("mdi:fire", T.heating_24h, this._duration(heated), "heating") : "",
+      avg !== null ? tile("mdi:thermometer-lines", T.avg_24h, this._temp(avg), "average") : "",
+      lo !== null ? tile("mdi:arrow-expand-vertical", T.range_24h, `${this._temp(lo)} – ${this._temp(hi)}`, "spread") : "",
     ].filter(Boolean).join("");
-
-    let smart = "";
-    if (ctrl) {
-      const ca = ctrl.a;
-      const next = this._nextAction(ca);
-      const now = Date.now();
-      const rows = [];
-      const preheat = toMs(ca.preheat_start);
-      const stop = toMs(ca.stop_at);
-      const change = toMs(ca.next_change);
-      if (preheat !== null && preheat > now && !ca.in_comfort) {
-        rows.push(["mdi:clock-start", T.preheat_start, `${this._time(preheat)} · ${fmt(T.in, { d: this._duration(preheat - now) })}`, "heat"]);
-      }
-      if (stop !== null && stop > now && ca.in_comfort) {
-        rows.push(["mdi:timer-sand", T.optimal_stop, `${this._time(stop)} · ${fmt(T.in, { d: this._duration(stop - now) })}`, "coast"]);
-      }
-      if (change !== null) {
-        rows.push(["mdi:calendar-clock", T.next_change, `${this._time(change)} · ${fmt(T.in, { d: this._duration(change - now) })}`, "idle"]);
-      }
-      const conf = num(ca.confidence);
-      if (conf !== null) {
-        rows.push(["mdi:brain", T.confidence, `${Math.round(conf * 100)}%`, "target"]);
-      }
-      smart = `
-        <div class="section smart">
-          <div class="section-head">
-            <div class="section-title"><ha-icon icon="mdi:robot-outline"></ha-icon>${T.smart}</div>
-            ${this._toggle(ctrl.active)}
-          </div>
-          <div class="chips">
-            <span class="chip status-${ctrl.st.state}" data-action="more-info" data-value="${this._statusId}">${T.status[ctrl.st.state] || esc(ctrl.st.state)}</span>
-            ${ca.reason ? `<span class="chip reason-${ca.reason}">${T.reason[ca.reason] || esc(ca.reason)}</span>` : ""}
-          </div>
-          <div class="next tone-${next.tone}"><ha-icon icon="${next.icon}"></ha-icon><span>${next.text}</span></div>
-          <div class="rows">
-            ${rows.map(([icon, label, value, cls]) => `
-              <div class="row ${cls}"><ha-icon icon="${icon}"></ha-icon><span>${label}</span><b>${value}</b></div>`).join("")}
-          </div>
-          <div class="note">${ctrl.active ? T.manual_note : T.shadow_note}</div>
-        </div>`;
-    }
 
     const ecoNote = a.preset_mode === "eco" && num(a.temperature) === null && num(a.target_temp_low) === null
       ? `<div class="note center">${T.eco_note}</div>` : "";
@@ -1285,7 +1044,7 @@ class AutoThermostatControlCard extends HTMLElement {
       <div class="hero">
         <div class="head">
           <div class="name big-name" data-action="more-info" data-value="${this._climateId}">${esc(this._name(cs))}</div>
-          <div class="chips">${this._chips(cs, null)}</div>
+          <div class="chips">${this._chips(cs)}</div>
         </div>
         ${this._dial(cs, "extra")}
         ${range ? `<div class="range-steppers center">${this._stepper(cs, "target_temp_low", T.low)}${this._stepper(cs, "target_temp_high", T.high)}</div>` : ""}
@@ -1295,11 +1054,10 @@ class AutoThermostatControlCard extends HTMLElement {
       ${hvac ? `<div class="section"><div class="section-title"><ha-icon icon="mdi:power-settings"></ha-icon>${T.mode}</div>${this._segments(hvac, true)}</div>` : ""}
       ${preset ? `<div class="section"><div class="section-title"><ha-icon icon="mdi:tune-variant"></ha-icon>${T.preset_label}</div>${this._segments(preset, true)}</div>` : ""}
       ${others.length || this._humidityControl(cs) ? `<div class="section extras">${others.map((l) => this._menuButton(l, true)).join("")}${this._humidityControl(cs)}</div>` : ""}
-      ${smart}
-      ${hist ? this._sparkline(hist, avg) : ""}`;
+      ${hist ? this._sparkline(hist) : ""}`;
   }
 
-  _sparkline(hist, avg) {
+  _sparkline(hist) {
     const T = this._t;
     const W = Math.max(Math.round((this._width || 500) - 4), 260);
     const H = 120;
@@ -1352,7 +1110,6 @@ class AutoThermostatControlCard extends HTMLElement {
       <div class="section">
         <div class="section-head">
           <div class="section-title"><ha-icon icon="mdi:chart-bell-curve-cumulative"></ha-icon>${T.last_24h}</div>
-          ${avg !== null ? `<span class="muted">${T.avg_24h}: <b>${this._temp(avg)}</b></span>` : ""}
         </div>
         <svg class="spark" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">
           <defs>
@@ -1433,13 +1190,6 @@ const STYLE = `
   .chip.tone-fan { --chip-color: var(--at-coast); }
   .chip.tone-off { --chip-color: var(--at-off); }
   .chip.tone-heat ha-icon { animation: flicker 1.6s ease-in-out infinite; }
-  .chip.status-active { --chip-color: var(--at-comfort); }
-  .chip.status-shadow, .chip.status-learning { --chip-color: var(--at-target); }
-  .chip.status-manual_override { --chip-color: var(--at-heat); }
-  .chip.reason-preheat { --chip-color: var(--at-heat); }
-  .chip.reason-comfort { --chip-color: var(--at-comfort); }
-  .chip.reason-optimal_stop { --chip-color: var(--at-coast); }
-  .chip.reason-eco { --chip-color: var(--at-cool); }
   @keyframes flicker { 50% { opacity: 0.55; transform: scale(0.9); } }
 
   .round {
@@ -1458,38 +1208,11 @@ const STYLE = `
   .range-steppers { display: flex; gap: 14px; flex-wrap: wrap; }
   .range-steppers.center { justify-content: center; }
 
-  .toggle {
-    display: inline-flex; align-items: center; gap: 8px; border: none; cursor: pointer; flex: none;
-    background: color-mix(in srgb, var(--secondary-text-color) 14%, transparent);
-    color: var(--primary-text-color); padding: 6px 12px 6px 6px; border-radius: 999px; font-size: 0.85em;
-  }
-  .toggle .knob {
-    width: 30px; height: 18px; border-radius: 999px; position: relative;
-    background: color-mix(in srgb, var(--secondary-text-color) 40%, transparent); transition: background .2s;
-  }
-  .toggle .knob::after {
-    content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
-    background: white; transition: transform .2s;
-  }
-  .toggle.on .knob { background: var(--at-comfort); }
-  .toggle.on .knob::after { transform: translateX(12px); }
 
-  .next {
-    display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px;
-    font-size: 0.92em; color: var(--primary-text-color);
-    background: color-mix(in srgb, var(--next-color) 12%, transparent);
-    border-left: 4px solid var(--next-color);
-  }
-  .next ha-icon { color: var(--next-color); flex: none; }
   .tone-heat { --next-color: var(--at-heat); }
-  .tone-comfort { --next-color: var(--at-comfort); }
-  .tone-coast { --next-color: var(--at-coast); }
   .tone-idle { --next-color: var(--at-cool); }
-  .tone-warn { --next-color: var(--warning-color, #ffa000); }
   .note { font-size: 0.8em; color: var(--secondary-text-color); }
   .note.center { text-align: center; }
-  .muted { font-size: 0.8em; color: var(--secondary-text-color); }
-  .muted b { color: var(--primary-text-color); }
 
   /* drop-down menus */
   .menu-wrap { position: relative; }
@@ -1573,7 +1296,6 @@ const STYLE = `
   .dial-svg .tick.major { stroke: var(--secondary-text-color); stroke-width: 2; }
   .dial-svg .tick-label { fill: var(--secondary-text-color); font-size: 10px; }
   .dial-svg .cur { fill: var(--card-background-color, #fff); stroke: var(--primary-text-color); stroke-width: 2.5; }
-  .dial-svg .ctrl { fill: var(--at-target); stroke: var(--card-background-color, #fff); stroke-width: 1.2; stroke-linejoin: round; }
   .dial-svg .knob-ring { fill: #fff; stroke: color-mix(in srgb, var(--mode-color) 45%, #fff); stroke-width: 2; }
   .dial-svg .glow { transition: opacity .4s; }
   .wrap[data-tone="heat"] .dial-svg .glow { animation: breathe 3.2s ease-in-out infinite; }
@@ -1620,16 +1342,7 @@ const STYLE = `
   .info { flex: 1; min-width: 0; cursor: pointer; }
   .info .name { font-size: 1em; }
   .sub { font-size: 0.82em; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .next-mini { display: flex; align-items: center; gap: 4px; --mdc-icon-size: 14px; }
-  .next-mini ha-icon { color: var(--next-color); flex: none; }
-  .next-mini span { overflow: hidden; text-overflow: ellipsis; }
   .actions { display: flex; align-items: center; gap: 6px; flex: none; }
-  .icon-btn {
-    width: 36px; height: 36px; border-radius: 12px; border: none; cursor: pointer;
-    display: inline-flex; align-items: center; justify-content: center;
-    background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent);
-  }
-  .icon-btn.auto.on { background: color-mix(in srgb, var(--at-comfort) 22%, transparent); color: var(--at-comfort); }
   @container (max-width: 460px) {
     .compact { flex-wrap: wrap; }
     .compact .actions { width: 100%; justify-content: space-between; }
@@ -1638,7 +1351,8 @@ const STYLE = `
   /* normal */
   .main { display: grid; grid-template-columns: minmax(170px, 230px) 1fr; gap: 16px; align-items: center; }
   .side { display: flex; flex-direction: column; gap: 12px; }
-  .minis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .minis { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  .state { --tile-color: var(--mode-color); }
   .mini {
     display: flex; align-items: center; gap: 8px; padding: 9px 10px; border-radius: 12px;
     background: color-mix(in srgb, var(--tile-color) 12%, transparent);
@@ -1647,17 +1361,12 @@ const STYLE = `
   .mini-value { font-weight: 600; color: var(--primary-text-color); }
   .mini-label { font-size: 0.72em; color: var(--secondary-text-color); }
   .inside { --tile-color: var(--at-inside); }
-  .outside { --tile-color: var(--at-outside); }
   .humidity { --tile-color: var(--at-coast); }
-  .target { --tile-color: var(--at-target); }
-  .heatup { --tile-color: var(--at-setpoint); }
+  .average { --tile-color: var(--at-setpoint); }
+  .spread { --tile-color: var(--at-outside); }
   .heating { --tile-color: var(--at-heat); }
-  .smart-row { display: flex; align-items: center; gap: 10px; }
-  .smart-row .next { flex: 1; }
   @container (max-width: 440px) {
     .main { grid-template-columns: 1fr; }
-    .smart-row { flex-direction: column; align-items: stretch; }
-    .smart-row .toggle { align-self: flex-end; }
   }
 
   /* extra */
@@ -1682,20 +1391,7 @@ const STYLE = `
   .section-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
   .section-title { display: flex; align-items: center; gap: 6px; font-weight: 600; color: var(--primary-text-color); --mdc-icon-size: 18px; }
   .section-title ha-icon { color: var(--secondary-text-color); }
-  .smart {
-    padding: 14px; border-radius: 16px;
-    background: linear-gradient(135deg, color-mix(in srgb, var(--at-target) 10%, transparent), color-mix(in srgb, var(--at-inside) 8%, transparent));
-    border: 1px solid color-mix(in srgb, var(--at-target) 22%, transparent);
-  }
-  .smart .section-title ha-icon { color: var(--at-target); }
-  .rows { display: flex; flex-direction: column; gap: 6px; }
-  .row { display: flex; align-items: center; gap: 8px; font-size: 0.88em; color: var(--secondary-text-color); --mdc-icon-size: 17px; }
   .row ha-icon { color: var(--tile-color, var(--secondary-text-color)); }
-  .row.heat { --tile-color: var(--at-heat); }
-  .row.coast { --tile-color: var(--at-coast); }
-  .row.idle { --tile-color: var(--at-cool); }
-  .row span { flex: 1; }
-  .row b { color: var(--primary-text-color); font-weight: 600; }
   .spark { width: 100%; height: auto; display: block; overflow: visible; }
   .spark .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); opacity: .6; }
   .spark .axis { fill: var(--secondary-text-color); font-size: 11px; }
@@ -1719,8 +1415,8 @@ if (!customElements.get("auto-thermostat-control-card")) {
   window.customCards = window.customCards || [];
   window.customCards.push({
     type: "auto-thermostat-control-card",
-    name: "Full Automate Thermostat control",
-    description: "Thermostat card in three layouts (compact, normal, extra) with the smart controller built in.",
+    name: "Full Automate Thermostat - thermostat",
+    description: "Thermostat card in three layouts: compact, normal and extra.",
     preview: true,
     documentationURL: "https://github.com/poudenes/Full-Automate-Thermostat-HA",
   });

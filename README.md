@@ -231,35 +231,33 @@ theme (light and dark).
 
 ### Thermostat card
 
-A second card controls the thermostat itself, in three layouts. It works with
-any `climate` entity; when the integration is set up for the same thermostat,
-the smart controller is built in.
+A second card is a plain thermostat card in three layouts. It works with any
+`climate` entity and does not depend on the smart controller: the controller
+has its own card above.
 
-![Full Automate Thermostat control card](docs/control-card.png)
+![Full Automate Thermostat thermostat card](docs/control-card.png)
 
 | Layout | Contents |
 |---|---|
-| `compact` | One row: current temperature and action, a −/+ stepper, icon drop-down menus for mode, preset, fan and swing, and an *Active control* button |
-| `normal` | A dial to drag the setpoint, inside, outside, humidity and controller target, buttons for mode and preset, the next planned action and the *Active control* switch |
-| `extra` | A large dial, all controls, the smart controller (status, reason, preheat start, optimal stop, next schedule change, model confidence) and the last 24 hours with heating time and average temperature |
+| `compact` | One row: temperature, humidity and action, a −/+ stepper, and icon drop-down menus for mode, preset, fan and swing |
+| `normal` | A dial to drag the setpoint, temperature, humidity and mode, and buttons for mode and preset |
+| `extra` | A large dial, all controls, and the last 24 hours: a chart, heating time, average and min–max temperature |
 
-The dial shows the setpoint (knob), the measured temperature (ring) and the
-controller target (magenta arrow). Thermostats with a temperature range
-(`heat_cool`) get two knobs, and fan mode, swing mode and target humidity are
-shown when the thermostat supports them.
+The dial shows the setpoint (knob) and the measured temperature (ring).
+Thermostats with a temperature range (`heat_cool`) get two knobs, and fan mode,
+swing mode and target humidity are shown when the thermostat supports them.
 
 ```yaml
 type: custom:auto-thermostat-control-card
+entity: climate.my_thermostat
 mode: extra            # compact, normal or extra
 ```
 
 | Option | Default | Description |
 |---|---|---|
-| `entity` | the integration's thermostat | The `climate` entity |
+| `entity` | first `climate` entity | The thermostat |
 | `mode` | `normal` | `compact`, `normal` or `extra` |
 | `name` | the entity name | Card title |
-| `status_entity` | auto-detected | The integration's *Status* sensor |
-| `show_controller` | `true` | Show the smart controller |
 
 The card can also be configured in the visual editor.
 

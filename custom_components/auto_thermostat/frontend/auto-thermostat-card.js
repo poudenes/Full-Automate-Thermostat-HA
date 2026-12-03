@@ -10,7 +10,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.3.0";
+const CARD_VERSION = "0.3.1";
 
 const I18N = {
   en: {

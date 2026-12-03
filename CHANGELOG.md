@@ -4,6 +4,16 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.1] - 2026-12-03
+
+### Changed
+- The thermostat card is now a plain thermostat card: the smart controller
+  (status, controller target, next action, *Active control*) is only shown
+  in its own card. The `status_entity` and `show_controller` options are
+  removed.
+- Extra layout: tiles for average and min–max temperature of the last 24 hours.
+- Normal layout: mode and preset buttons use the full card width.
+
 ## [0.3.0] - 2026-12-03
 
 ### Added
