@@ -229,6 +229,40 @@ theme (light and dark).
 > After updating the integration, refresh your browser (or clear the app
 > cache) if the card does not show the latest version.
 
+### Thermostat card
+
+A second card controls the thermostat itself, in three layouts. It works with
+any `climate` entity; when the integration is set up for the same thermostat,
+the smart controller is built in.
+
+![Full Automate Thermostat control card](docs/control-card.png)
+
+| Layout | Contents |
+|---|---|
+| `compact` | One row: current temperature and action, a −/+ stepper, icon drop-down menus for mode, preset, fan and swing, and an *Active control* button |
+| `normal` | A dial to drag the setpoint, inside, outside, humidity and controller target, buttons for mode and preset, the next planned action and the *Active control* switch |
+| `extra` | A large dial, all controls, the smart controller (status, reason, preheat start, optimal stop, next schedule change, model confidence) and the last 24 hours with heating time and average temperature |
+
+The dial shows the setpoint (knob), the measured temperature (ring) and the
+controller target (magenta arrow). Thermostats with a temperature range
+(`heat_cool`) get two knobs, and fan mode, swing mode and target humidity are
+shown when the thermostat supports them.
+
+```yaml
+type: custom:auto-thermostat-control-card
+mode: extra            # compact, normal or extra
+```
+
+| Option | Default | Description |
+|---|---|---|
+| `entity` | the integration's thermostat | The `climate` entity |
+| `mode` | `normal` | `compact`, `normal` or `extra` |
+| `name` | the entity name | Card title |
+| `status_entity` | auto-detected | The integration's *Status* sensor |
+| `show_controller` | `true` | Show the smart controller |
+
+The card can also be configured in the visual editor.
+
 ---
 
 ## Troubleshooting

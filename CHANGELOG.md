@@ -4,6 +4,21 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.0] - 2026-12-03
+
+### Added
+- Thermostat card `custom:auto-thermostat-control-card` with three layouts:
+  `compact` (one row with stepper and icon menus), `normal` (dial, mode and
+  preset buttons, smart control) and `extra` (large dial, all controls, the
+  smart controller and the last 24 hours).
+- Drag the setpoint on the dial, or use the −/+ buttons or arrow keys.
+  Changes are sent once after a short pause.
+- Support for temperature ranges, fan mode, swing mode and target humidity.
+- Visual editor for the thermostat card.
+
+### Changed
+- Both cards are served from one folder and loaded automatically.
+
 ## [0.2.2] - 2026-12-02
 
 ### Changed

@@ -22,24 +22,27 @@ _LOGGER = logging.getLogger(__name__)
 PLATFORMS = [Platform.SENSOR, Platform.SWITCH]
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
-CARD_FILE = Path(__file__).parent / "frontend" / "auto-thermostat-card.js"
-CARD_URL = f"/{DOMAIN}/auto-thermostat-card.js"
+FRONTEND_DIR = Path(__file__).parent / "frontend"
+FRONTEND_URL = f"/{DOMAIN}"
+CARDS = ("auto-thermostat-card.js", "auto-thermostat-control-card.js")
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Serve the dashboard card and load it on every dashboard."""
+    """Serve the dashboard cards and load them on every dashboard."""
     manifest = await hass.async_add_executor_job(
         (Path(__file__).parent / "manifest.json").read_text
     )
     version = json.loads(manifest).get("version", "0")
     try:
         await hass.http.async_register_static_paths(
-            [StaticPathConfig(CARD_URL, str(CARD_FILE), cache_headers=False)]
+            [StaticPathConfig(FRONTEND_URL, str(FRONTEND_DIR), cache_headers=False)]
         )
-        # version in the query string busts browser caches after an update
-        add_extra_js_url(hass, f"{CARD_URL}?v={version}")
     except RuntimeError:
-        _LOGGER.debug("Card already registered")
+        _LOGGER.debug("Cards already registered")
+        return True
+    for card in CARDS:
+        # version in the query string busts browser caches after an update
+        add_extra_js_url(hass, f"{FRONTEND_URL}/{card}?v={version}")
     return True
 
 
