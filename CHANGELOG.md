@@ -4,6 +4,14 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.3.2] - 2026-12-03
+
+### Changed
+- Thermostat card, normal layout on narrow cards: inside temperature,
+  humidity and mode are shown side by side under the dial instead of stacked.
+- On very narrow cards the mode and preset buttons show text only, so the
+  labels are not cut off.
+
 ## [0.3.1] - 2026-12-03
 
 ### Changed

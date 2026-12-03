@@ -13,7 +13,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.3.1";
+const CARD_VERSION = "0.3.2";
 
 const I18N = {
   en: {
@@ -1367,6 +1367,16 @@ const STYLE = `
   .heating { --tile-color: var(--at-heat); }
   @container (max-width: 440px) {
     .main { grid-template-columns: 1fr; }
+    /* under the dial: values side by side */
+    .minis { grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); }
+    .mini { gap: 6px; padding: 8px; min-width: 0; }
+    .mini > div { min-width: 0; }
+    .mini-value, .mini-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  }
+  @container (max-width: 340px) {
+    .mini { flex-direction: column; text-align: center; gap: 2px; }
+    .segments:not(.icons):not(.large) .seg-btn ha-icon { display: none !important; }
+    .segments:not(.icons):not(.large) .seg-btn { padding: 9px 4px; }
   }
 
   /* extra */
