@@ -4,6 +4,19 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.4.0] - 2026-12-03
+
+### Added
+- Timeline card: `line_settings` with a colour and line style (`solid`,
+  `dotted`, `dashed`, `dashdot` or `none`) for every series: inside,
+  predicted, outside, thermostat setpoint, controller target, heating,
+  planned preheat and comfort. The legend follows the chosen styles.
+- Visual editor for the timeline card, including the line settings.
+
+### Changed
+- The heating, planned preheat and comfort bars under the chart can now be
+  dotted or dashed as well.
+
 ## [0.3.2] - 2026-12-03
 
 ### Changed

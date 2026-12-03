@@ -10,7 +10,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.3.2";
+const CARD_VERSION = "0.4.0";
 
 const I18N = {
   en: {
@@ -131,7 +131,79 @@ const I18N = {
   },
 };
 
+const FORM_LABELS = {
+  labels: {
+    entity: "Status sensor (optional)",
+    switch: "Active control switch (optional)",
+    title: "Title",
+    hours_past: "Hours of history",
+    hours_future: "Hours of prediction",
+    show_header: "Header",
+    show_chart: "Timeline",
+    show_learning: "Learning",
+    line_settings: "Line settings",
+    inside_color: "Inside colour", inside_line: "Inside line",
+    predicted_color: "Predicted colour", predicted_line: "Predicted line",
+    outside_color: "Outside colour", outside_line: "Outside line",
+    thermostat_setpoint_color: "Thermostat setpoint colour", thermostat_setpoint_line: "Thermostat setpoint line",
+    controlled_target_color: "Controller target colour", controlled_target_line: "Controller target line",
+    heating_color: "Heating colour", heating_line: "Heating line",
+    planned_preheat_color: "Planned preheat colour", planned_preheat_line: "Planned preheat line",
+    comfort_color: "Comfort colour", comfort_line: "Comfort line",
+  },
+  styles: { solid: "Solid", dotted: "Dotted", dashed: "Dashed", dashdot: "Dash-dot", none: "Hidden" },
+};
+
 const HISTORY_REFRESH_MS = 5 * 60 * 1000;
+
+/* chart series that can be styled with line_settings */
+const SERIES = {
+  inside: { color: "#29b6f6", width: 3 },
+  predicted: { color: null, width: 2.6 }, // null: same as inside
+  outside: { color: "#8fa3ad", width: 2.2 },
+  thermostat_setpoint: { color: "#ffb300", width: 2.2 },
+  controlled_target: { color: "#d946ef", width: 2.2 },
+  heating: { color: "#ff6e40", width: 7 },
+  planned_preheat: { color: "#ff6e40", width: 7 },
+  comfort: { color: "#4caf50", width: 1.4 },
+};
+const LINE_STYLES = ["solid", "dotted", "dashed", "dashdot", "none"];
+// accepted spellings, English and Dutch
+const LINE_ALIASES = {
+  solid: "solid", line: "solid", lijn: "solid",
+  dotted: "dotted", dot: "dotted", dots: "dotted", punt: "dotted", stippel: "dotted",
+  dashed: "dashed", dash: "dashed", stip: "dashed", streep: "dashed",
+  dashdot: "dashdot", "dash dot": "dashdot", "dash-dot": "dashdot", "stip dot": "dashdot",
+  "streep punt": "dashdot", "streep-punt": "dashdot",
+  none: "none", hidden: "none", hide: "none", off: "none", geen: "none",
+};
+
+function parseColor(value) {
+  if (Array.isArray(value) && value.length >= 3) return `rgb(${value[0]}, ${value[1]}, ${value[2]})`;
+  if (typeof value !== "string" || !value.trim()) return null;
+  const v = value.trim();
+  if (window.CSS && CSS.supports && !CSS.supports("color", v)) return null;
+  return v;
+}
+
+function parseLine(value) {
+  if (typeof value !== "string") return "solid";
+  return LINE_ALIASES[value.trim().toLowerCase().replace(/_/g, " ")] || "solid";
+}
+
+/* stroke-dasharray and line cap for a line style at a stroke width */
+function dash(style, w) {
+  switch (style) {
+    case "dotted":
+      return { da: `0.01 ${(w * 2.2).toFixed(1)}`, cap: "round" };
+    case "dashed":
+      return { da: `${(w * 3.5).toFixed(1)} ${(w * 2.4).toFixed(1)}`, cap: "butt" };
+    case "dashdot":
+      return { da: `${(w * 3.5).toFixed(1)} ${(w * 2).toFixed(1)} 0.01 ${(w * 2).toFixed(1)}`, cap: "round" };
+    default:
+      return null;
+  }
+}
 const HOUR = 3600 * 1000;
 
 function fmt(template, values) {
@@ -189,8 +261,53 @@ class AutoThermostatCard extends HTMLElement {
     return {};
   }
 
-  static getConfigElement() {
-    return undefined;
+  static getConfigForm() {
+    const colour = (key) => ({ name: `${key}_color`, selector: { color_rgb: {} } });
+    const style = (key) => ({
+      name: `${key}_line`,
+      selector: {
+        select: {
+          mode: "dropdown",
+          options: LINE_STYLES.map((v) => ({ value: v, label: FORM_LABELS.styles[v] })),
+        },
+      },
+    });
+    return {
+      schema: [
+        { name: "entity", selector: { entity: { domain: "sensor", integration: "auto_thermostat" } } },
+        { name: "switch", selector: { entity: { domain: "switch", integration: "auto_thermostat" } } },
+        { name: "title", selector: { text: {} } },
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "hours_past", selector: { number: { min: 1, max: 72, mode: "box", unit_of_measurement: "h" } } },
+            { name: "hours_future", selector: { number: { min: 1, max: 48, mode: "box", unit_of_measurement: "h" } } },
+          ],
+        },
+        {
+          type: "grid",
+          name: "",
+          schema: [
+            { name: "show_header", selector: { boolean: {} } },
+            { name: "show_chart", selector: { boolean: {} } },
+            { name: "show_learning", selector: { boolean: {} } },
+          ],
+        },
+        {
+          type: "expandable",
+          name: "line_settings",
+          title: "Line settings",
+          icon: "mdi:chart-line",
+          schema: Object.keys(SERIES).map((key) => ({
+            type: "grid",
+            name: "",
+            schema: [colour(key), style(key)],
+          })),
+        },
+      ],
+      computeLabel: (schema) => FORM_LABELS.labels[schema.name] || schema.name,
+    };
   }
 
   setConfig(config) {
@@ -204,8 +321,49 @@ class AutoThermostatCard extends HTMLElement {
     };
     this._history = null;
     this._historyFetched = 0;
+    this._styles = this._lineSettings(this._config.line_settings);
     if (!this.shadowRoot) this.attachShadow({ mode: "open" });
     this._renderSkeleton();
+    this._applyColours();
+  }
+
+  /* resolve line_settings into {series: {color, line}} */
+  _lineSettings(settings) {
+    const cfg = settings && typeof settings === "object" ? settings : {};
+    const out = {};
+    for (const [key, def] of Object.entries(SERIES)) {
+      out[key] = {
+        color: parseColor(cfg[`${key}_color`]) || def.color,
+        line: parseLine(cfg[`${key}_line`]),
+        width: def.width,
+      };
+    }
+    if (!out.predicted.color) out.predicted.color = out.inside.color;
+    return out;
+  }
+
+  _applyColours() {
+    const st = this._styles;
+    const set = (name, value) => this.style.setProperty(name, value);
+    set("--at-inside", st.inside.color);
+    set("--at-outside", st.outside.color);
+    set("--at-setpoint", st.thermostat_setpoint.color);
+    set("--at-target", st.controlled_target.color);
+    set("--c-predicted", st.predicted.color);
+    set("--c-heating", st.heating.color);
+    set("--c-planned", st.planned_preheat.color);
+    set("--c-comfort", st.comfort.color);
+  }
+
+  /* svg attributes for a series' line style */
+  _strokeAttrs(key) {
+    const st = this._styles[key];
+    const d = dash(st.line, st.width);
+    return d ? ` stroke-dasharray="${d.da}" stroke-linecap="${d.cap}"` : "";
+  }
+
+  _visible(key) {
+    return this._styles[key].line !== "none";
   }
 
   set hass(hass) {
@@ -598,15 +756,19 @@ class AutoThermostatCard extends HTMLElement {
         ? `<rect class="${cls}" x="${xs}" y="${pad.t}" width="${xe - xs}" height="${plotBottom - pad.t}"/>`
         : "";
     };
-    const strip = ([s, e], cls, row) => {
+    // a timeline row under the chart, drawn as a thick line so it can be dotted or dashed
+    const strip = ([s, e], cls, row, key) => {
       const xs = x(clampT(s));
       const xe = x(clampT(e));
-      const yTop = plotBottom + 6 + row * 10;
-      return xe > xs
-        ? `<rect class="${cls}" x="${xs}" y="${yTop}" width="${Math.max(xe - xs, 1.5)}" height="7" rx="2"/>`
-        : "";
+      const yMid = plotBottom + 9.5 + row * 10;
+      if (!(xe > xs) || !this._visible(key)) return "";
+      const d = dash(this._styles[key].line, 7);
+      const width = d ? xe - xs : Math.max(xe - xs, 1.5);
+      return `<line class="${cls}" x1="${xs}" x2="${xs + width}" y1="${yMid}" y2="${yMid}"${
+        d ? ` stroke-dasharray="${d.da}" stroke-linecap="${d.cap}"` : ""}/>`;
     };
-    const line = (pts, cls, step = false) => {
+    const line = (pts, cls, step = false, key = null) => {
+      if (key && !this._visible(key)) return "";
       const vis = pts.filter((p) => p.t >= t0 - HOUR && p.t <= t1);
       if (vis.length < 1) return "";
       let d = "";
@@ -617,7 +779,7 @@ class AutoThermostatCard extends HTMLElement {
         else if (step) d += `H${px}V${py}`;
         else d += `L${px},${py}`;
       });
-      return `<path class="${cls}" d="${d}"/>`;
+      return `<path class="${cls}" d="${d}"${key ? this._strokeAttrs(key) : ""}/>`;
     };
     const area = (pts, cls) => {
       if (pts.length < 2) return "";
@@ -646,13 +808,18 @@ class AutoThermostatCard extends HTMLElement {
                <text class="axis" x="${x(t)}" y="${H - 6}" text-anchor="middle">${this._time(t)}</text>`;
     }
 
-    const comfortBands = [...hist.comfort, ...futureComfort].map((iv) => band(iv, "comfort")).join("");
-    const heatStrips = hist.heating.map((iv) => strip(iv, "heat", 0)).join("");
-    const plannedStrip = planned ? strip(planned, "planned", 0) : "";
-    const comfortStrips = [...hist.comfort, ...futureComfort].map((iv) => strip(iv, "comfort-strip", 1)).join("");
+    const showComfort = this._visible("comfort");
+    const comfortBands = showComfort
+      ? [...hist.comfort, ...futureComfort].map((iv) => band(iv, "comfort")).join("")
+      : "";
+    const heatStrips = hist.heating.map((iv) => strip(iv, "heat", 0, "heating")).join("");
+    const plannedStrip = planned ? strip(planned, "planned", 0, "planned_preheat") : "";
+    const comfortStrips = [...hist.comfort, ...futureComfort]
+      .map((iv) => strip(iv, "comfort-strip", 1, "comfort"))
+      .join("");
 
-    const comfortLine = num(a.comfort_temp) !== null
-      ? `<line class="ref" x1="${pad.l}" x2="${W - pad.r}" y1="${y(num(a.comfort_temp))}" y2="${y(num(a.comfort_temp))}"/>`
+    const comfortLine = showComfort && num(a.comfort_temp) !== null
+      ? `<line class="ref" x1="${pad.l}" x2="${W - pad.r}" y1="${y(num(a.comfort_temp))}" y2="${y(num(a.comfort_temp))}"${this._strokeAttrs("comfort")}/>`
       : "";
 
     // the future gets a soft tint instead of a vertical "now" line
@@ -690,20 +857,20 @@ class AutoThermostatCard extends HTMLElement {
         <svg viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" class="svg">
           <defs>
             <linearGradient id="at-pred" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0" stop-color="var(--at-inside)" stop-opacity="0.16"/>
-              <stop offset="1" stop-color="var(--at-inside)" stop-opacity="0"/>
+              <stop offset="0" stop-color="var(--c-predicted)" stop-opacity="0.16"/>
+              <stop offset="1" stop-color="var(--c-predicted)" stop-opacity="0"/>
             </linearGradient>
           </defs>
           ${comfortBands}
           ${future}
           ${grid}
           ${comfortLine}
-          ${line(extendToNow(hist.setpoint), "setpoint", true)}
-          ${line(extendToNow(hist.target), "target", true)}
-          ${line(extendToNow(hist.outside), "outside")}
-          ${line(hist.inside, "inside")}
-          ${area(prediction, "predicted-area")}
-          ${line(prediction, "predicted")}
+          ${line(extendToNow(hist.setpoint), "setpoint", true, "thermostat_setpoint")}
+          ${line(extendToNow(hist.target), "target", true, "controlled_target")}
+          ${line(extendToNow(hist.outside), "outside", false, "outside")}
+          ${line(hist.inside, "inside", false, "inside")}
+          ${this._visible("predicted") ? area(prediction, "predicted-area") : ""}
+          ${line(prediction, "predicted", false, "predicted")}
           ${heatStrips}${plannedStrip}${comfortStrips}
           ${markers.join("")}
           ${dot}
@@ -712,16 +879,27 @@ class AutoThermostatCard extends HTMLElement {
         </svg>
         <div class="tooltip" hidden></div>
         <div class="legend">
-          <span><i class="l inside"></i>${T.inside}</span>
-          <span><i class="l predicted"></i>${T.predicted}</span>
-          <span><i class="l outside"></i>${T.outside}</span>
-          <span><i class="l setpoint"></i>${T.setpoint}</span>
-          <span><i class="l target"></i>${T.target}</span>
-          <span><i class="b heat"></i>${T.heating}</span>
-          <span><i class="b planned"></i>${T.planned}</span>
-          <span><i class="b comfort"></i>${T.comfort}</span>
+          ${this._legend("inside", "inside", T.inside)}
+          ${this._legend("predicted", "predicted", T.predicted)}
+          ${this._legend("outside", "outside", T.outside)}
+          ${this._legend("thermostat_setpoint", "setpoint", T.setpoint)}
+          ${this._legend("controlled_target", "target", T.target)}
+          ${this._legend("heating", "heat", T.heating)}
+          ${this._legend("planned_preheat", "planned", T.planned)}
+          ${this._legend("comfort", "comfort-strip", T.comfort)}
         </div>
       </div>`;
+  }
+
+  _legend(key, cls, label) {
+    if (!this._visible(key)) return "";
+    const strip = key === "heating" || key === "planned_preheat" || key === "comfort";
+    const w = strip ? 7 : Math.max(this._styles[key].width, 2.6);
+    const d = dash(this._styles[key].line, w);
+    const attrs = d ? ` stroke-dasharray="${d.da}" stroke-linecap="${d.cap}"` : "";
+    return `<span><svg class="swatch" width="26" height="10" viewBox="0 0 26 10">
+      <line class="${cls}" x1="${d && d.cap === "round" ? w / 2 : 0}" x2="${d && d.cap === "round" ? 26 - w / 2 : 26}"
+            y1="5" y2="5" style="stroke-width:${w}px"${attrs}/></svg>${label}</span>`;
   }
 
   _bindTooltip() {
@@ -827,6 +1005,10 @@ const STYLE = `
     --at-target: #d946ef;
     --at-comfort: #4caf50;
     --at-coast: #14b8a6;
+    --c-predicted: var(--at-inside);
+    --c-heating: var(--at-heat);
+    --c-planned: var(--at-heat);
+    --c-comfort: var(--at-comfort);
   }
   ha-card { overflow: hidden; }
   .wrap { padding: 16px; display: flex; flex-direction: column; gap: 18px; container-type: inline-size; }
@@ -900,19 +1082,19 @@ const STYLE = `
   .svg .grid { stroke: var(--divider-color, rgba(127,127,127,.2)); stroke-width: 1; opacity: .6; }
   .svg .grid.v { opacity: .35; }
   .svg .axis { fill: var(--secondary-text-color); font-size: 12px; }
-  .svg .comfort { fill: var(--at-comfort); opacity: .13; }
+  .svg .comfort { fill: var(--c-comfort); opacity: .13; }
   .svg .future { fill: var(--primary-text-color); opacity: .045; }
-  .svg .ref { stroke: var(--at-comfort); stroke-width: 1.2; opacity: .55; }
+  .svg .ref { stroke: var(--c-comfort); stroke-width: 1.4; opacity: .6; }
   .svg path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
   .svg .inside { stroke: var(--at-inside); stroke-width: 3; }
-  .svg .predicted { stroke: var(--at-inside); stroke-width: 2.6; opacity: .6; }
+  .svg .predicted { stroke: var(--c-predicted); stroke-width: 2.6; opacity: .6; }
   .svg .predicted-area { fill: url(#at-pred); stroke: none; }
   .svg .outside { stroke: var(--at-outside); stroke-width: 2.2; }
   .svg .setpoint { stroke: var(--at-setpoint); stroke-width: 2.2; }
   .svg .target { stroke: var(--at-target); stroke-width: 2.2; }
-  .svg .heat { fill: var(--at-heat); }
-  .svg .planned { fill: color-mix(in srgb, var(--at-heat) 35%, transparent); stroke: var(--at-heat); stroke-width: 1.2; }
-  .svg .comfort-strip { fill: var(--at-comfort); opacity: .8; }
+  .svg line.heat, .legend line.heat { stroke: var(--c-heating); stroke-width: 7; }
+  .svg line.planned, .legend line.planned { stroke: var(--c-planned); stroke-width: 7; opacity: .5; }
+  .svg line.comfort-strip, .legend line.comfort-strip { stroke: var(--c-comfort); stroke-width: 7; opacity: .8; }
   .svg .event { stroke: var(--card-background-color, #fff); stroke-width: 2.5; }
   .svg .event.heat { fill: var(--at-heat); }
   .svg .event.coast { fill: var(--at-coast); }
@@ -935,17 +1117,13 @@ const STYLE = `
   .tip-row { display: flex; justify-content: space-between; gap: 12px; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 0.75em; color: var(--secondary-text-color); margin-top: 6px; }
   .legend span { display: inline-flex; align-items: center; gap: 6px; }
-  .legend i { display: inline-block; }
-  .legend .l { width: 18px; height: 0; border-top: 3px solid; border-radius: 2px; }
-  .legend .l.inside { border-color: var(--at-inside); }
-  .legend .l.predicted { border-color: color-mix(in srgb, var(--at-inside) 60%, transparent); }
-  .legend .l.outside { border-color: var(--at-outside); }
-  .legend .l.setpoint { border-color: var(--at-setpoint); }
-  .legend .l.target { border-color: var(--at-target); }
-  .legend .b { width: 14px; height: 8px; border-radius: 2px; }
-  .legend .b.heat { background: var(--at-heat); }
-  .legend .b.planned { background: color-mix(in srgb, var(--at-heat) 35%, transparent); border: 1.2px solid var(--at-heat); box-sizing: border-box; }
-  .legend .b.comfort { background: color-mix(in srgb, var(--at-comfort) 80%, transparent); }
+  .legend .swatch { flex: none; overflow: visible; }
+  .legend line { fill: none; }
+  .legend line.inside { stroke: var(--at-inside); }
+  .legend line.predicted { stroke: var(--c-predicted); opacity: .6; }
+  .legend line.outside { stroke: var(--at-outside); }
+  .legend line.setpoint { stroke: var(--at-setpoint); }
+  .legend line.target { stroke: var(--at-target); }
 
   .section-title { font-weight: 600; color: var(--primary-text-color); margin-bottom: 10px; }
   .learn-grid { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; }

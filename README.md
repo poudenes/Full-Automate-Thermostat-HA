@@ -206,6 +206,49 @@ All options are optional:
 | `show_header` | `true` | Show the header section |
 | `show_chart` | `true` | Show the timeline |
 | `show_learning` | `true` | Show the learning section |
+| `line_settings` | – | Colour and line style per timeline series, see below |
+
+### Line settings
+
+Every series in the timeline can get its own colour and line style. Colours
+can be any CSS colour (`"#2196f3"`, `orange`, `rgb(255, 112, 67)`) or an
+`[r, g, b]` list. Line styles: `solid`, `dotted`, `dashed`, `dashdot` or
+`none` to hide the series. All settings are optional, and they can also be
+set in the visual editor under *Line settings*.
+
+```yaml
+type: custom:auto-thermostat-card
+line_settings:
+  inside_color: "#2196f3"
+  inside_line: solid
+  predicted_color: "#f06292"
+  predicted_line: dashed
+  outside_color: "#cfd8dc"
+  outside_line: solid
+  thermostat_setpoint_color: orange
+  thermostat_setpoint_line: solid
+  controlled_target_color: "#e040fb"
+  controlled_target_line: dotted
+  heating_color: "#ff7043"
+  heating_line: dotted
+  planned_preheat_color: "#e53935"
+  planned_preheat_line: dashdot
+  comfort_color: "#43a047"
+  comfort_line: solid
+```
+
+| Series | Default colour | Shown as |
+|---|---|---|
+| `inside` | `#29b6f6` light blue | Measured inside temperature |
+| `predicted` | same as inside | The model's prediction, with a light fill |
+| `outside` | `#8fa3ad` grey | Outside temperature |
+| `thermostat_setpoint` | `#ffb300` amber | Setpoint of the thermostat |
+| `controlled_target` | `#d946ef` magenta | The setpoint the controller wants |
+| `heating` | `#ff6e40` orange | Bar under the chart while the heating was on |
+| `planned_preheat` | `#ff6e40` orange (faded) | Bar for the planned preheat |
+| `comfort` | `#4caf50` green | Comfort periods (background, bar and the comfort temperature line) |
+
+The legend under the chart follows the same colours and styles.
 
 Use the `show_*` options to split the card into several cards, for example a
 compact header on the main dashboard and the timeline and learning section on
