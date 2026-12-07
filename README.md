@@ -25,7 +25,7 @@ while the house spends more time at a lower temperature and loses less heat.
 The house is modelled as one thermal mass:
 
 ```
-dT_in/dt = -k · (T_in − T_out) + h · u
+dT_in/dt = -k · (T_in − T_out) + h · u + g · d
 ```
 
 | Symbol | Meaning |
@@ -33,6 +33,15 @@ dT_in/dt = -k · (T_in − T_out) + h · u
 | `k` | heat loss coefficient (1/h): how fast the house cools towards the outdoor temperature |
 | `h` | heating power (°C/h): how fast the heating warms the house at full burn |
 | `u` | fraction of the time the heating was on (0..1) |
+| `g` | free heat (°C/h) during the day: sun, people, cooking, appliances |
+| `d` | 1 during the day (08:00–22:00), 0 at night |
+
+Free heat is assumed to be zero at night. The nights then show how fast the
+house really loses heat, and the days how much free heat comes in. Without
+this split, free heat would look like good insulation and the controller would
+stop heating too early. Plans only count on free heat for an interval when it
+is expected during the whole interval, so a night preheat never relies on
+sunshine that comes later.
 
 Every learning window (default 30 minutes) one sample is added to a recursive
 least squares estimator. A slow forgetting factor lets the model follow the
@@ -158,6 +167,7 @@ All settings can be changed later via **Configure** on the integration.
 | Heat-up time to comfort now | Minutes needed to reach comfort from the current temperature |
 | Heat loss coefficient | Learned `k` (diagnostic) |
 | Heating power | Learned `h` (diagnostic) |
+| Free heat gain | Learned `g`, free heat during the day (diagnostic) |
 | Model confidence | 0–100 % (diagnostic) |
 | Learning samples | Number of samples used (diagnostic) |
 | Active control (switch) | Off = shadow mode, on = the controller sets the thermostat |

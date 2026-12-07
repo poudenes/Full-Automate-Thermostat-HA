@@ -10,7 +10,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.4.0";
+const CARD_VERSION = "0.5.0";
 
 const I18N = {
   en: {
@@ -63,6 +63,7 @@ const I18N = {
     heating_samples: "Heating samples",
     k: "Heat loss",
     h: "Heating power",
+    g: "Free heat (day)",
     half_life: "Half-life of cooling",
     equilibrium: "Max reachable now",
     heat_up: "Heat-up to comfort now",
@@ -121,6 +122,7 @@ const I18N = {
     heating_samples: "Opwarmmonsters",
     k: "Warmteverlies",
     h: "Verwarmingsvermogen",
+    g: "Gratis warmte (dag)",
     half_life: "Halfwaardetijd afkoelen",
     equilibrium: "Max haalbaar nu",
     heat_up: "Opwarmen naar comfort nu",
@@ -520,6 +522,14 @@ class AutoThermostatCard extends HTMLElement {
     const next = toMs(a.next_change);
     const preheat = toMs(a.preheat_start);
     const stop = toMs(a.stop_at);
+    const g = num(a.g) || 0;
+    const dayStart = num(a.day_start_hour) ?? 8;
+    const dayEnd = num(a.day_end_hour) ?? 22;
+    // free heat (sun, people) only during the day
+    const gainAt = (ms) => {
+      const hour = new Date(ms).getHours();
+      return hour >= dayStart && hour < dayEnd ? g : 0;
+    };
     const stepH = 5 / 60;
     const points = [{ t: now, v: t }];
     for (let ms = now + stepH * HOUR; ms <= horizonEnd; ms += stepH * HOUR) {
@@ -531,7 +541,7 @@ class AutoThermostatCard extends HTMLElement {
       } else if (preheat !== null && ms >= preheat) target = comfort;
       else if (next !== null && ms >= next) target = comfort;
       else target = eco;
-      const loss = -k * (t - tOut);
+      const loss = -k * (t - tOut) + gainAt(ms);
       if (t < target - 0.05) {
         t = Math.min(t + (loss + h) * stepH, target);
       } else if (t > target + 0.05) {
@@ -987,6 +997,7 @@ class AutoThermostatCard extends HTMLElement {
         <div class="stats">
           ${stat(T.k, k !== null ? `${k.toFixed(3)} /${T.h_unit}` : "–")}
           ${stat(T.h, h !== null ? `${h.toFixed(2)} °/${T.h_unit}` : "–")}
+          ${stat(T.g, num(a.g) !== null ? `${num(a.g) >= 0 ? "+" : ""}${num(a.g).toFixed(2)} °/${T.h_unit}` : "–")}
           ${stat(T.half_life, halfLife !== null ? `${halfLife.toFixed(1)} ${T.h_unit}` : "–")}
           ${stat(T.equilibrium, this._temp(a.equilibrium_now))}
           ${stat(T.heat_up, heatUp !== null ? this._duration(heatUp * 60000) : "–")}
@@ -1140,10 +1151,10 @@ const STYLE = `
   .fill { height: 100%; border-radius: 999px; transition: width .6s; }
   .fill.cool { background: linear-gradient(90deg, var(--at-cool), var(--at-coast)); }
   .fill.heat { background: linear-gradient(90deg, #ffa726, var(--at-heat)); }
-  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-top: 14px; }
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(124px, 1fr)); gap: 10px; margin-top: 14px; }
   .stat { border-radius: 12px; padding: 10px; background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent); }
   .stat-value { font-weight: 600; font-size: 1.05em; color: var(--primary-text-color); }
-  .stat-label { font-size: 0.75em; color: var(--secondary-text-color); }
+  .stat-label { font-size: 0.75em; color: var(--secondary-text-color); overflow-wrap: anywhere; }
 
   @container (max-width: 420px) {
     .tiles { grid-template-columns: repeat(2, 1fr); }

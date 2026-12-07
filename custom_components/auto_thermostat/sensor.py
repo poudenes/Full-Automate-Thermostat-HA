@@ -17,6 +17,7 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import EntityCategory, UnitOfTemperature, UnitOfTime
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
+from homeassistant.util import dt as dt_util
 
 from .const import (
     CONF_ALLOWED_DROP,
@@ -34,7 +35,12 @@ from .const import (
 )
 from .coordinator import AutoThermostatCoordinator
 from .entity import AutoThermostatEntity
-from .model import COOLING_SAMPLES_TARGET, HEATING_SAMPLES_TARGET
+from .model import (
+    COOLING_SAMPLES_TARGET,
+    DAY_END_HOUR,
+    DAY_START_HOUR,
+    HEATING_SAMPLES_TARGET,
+)
 
 # Everything the dashboard card needs, read from one entity. These change every
 # minute, so keep them out of the recorder database.
@@ -44,7 +50,8 @@ STATUS_ATTRIBUTES = frozenset(
         "schedule_entity", "comfort_temp", "eco_temp", "allowed_drop",
         "t_in", "t_out", "in_comfort", "next_change", "active",
         "target_setpoint", "reason", "preheat_start", "preheat_minutes",
-        "stop_at", "heat_up_minutes_now", "k", "h", "dead_time",
+        "stop_at", "heat_up_minutes_now", "k", "h", "g", "day_start_hour",
+        "day_end_hour", "dead_time",
         "equilibrium_now", "confidence", "samples", "cooling_samples",
         "heating_samples", "cooling_samples_target", "heating_samples_target",
     }
@@ -115,6 +122,13 @@ SENSORS: tuple[AutoSensorDescription, ...] = (
         value=lambda c: _finite(c.model.h, 3),
     ),
     AutoSensorDescription(
+        key="free_heat_gain",
+        native_unit_of_measurement="°C/h",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda c: _finite(c.model.g, 3),
+    ),
+    AutoSensorDescription(
         key="confidence",
         native_unit_of_measurement="%",
         state_class=SensorStateClass.MEASUREMENT,
@@ -181,8 +195,14 @@ class AutoSensor(AutoThermostatEntity, SensorEntity):
             "heat_up_minutes_now": _finite(data.get("heat_up_minutes_now"), 0),
             "k": _finite(m.k, 4),
             "h": _finite(m.h, 3),
+            "g": _finite(m.g, 3),
+            "day_start_hour": DAY_START_HOUR,
+            "day_end_hour": DAY_END_HOUR,
             "dead_time": _finite(m.dead_time, 3),
-            "equilibrium_now": _finite(m.equilibrium(t_out), 1) if t_out is not None else None,
+            "equilibrium_now": (
+                _finite(m.equilibrium(t_out, m.gain_at(dt_util.now())), 1)
+                if t_out is not None else None
+            ),
             "confidence": round(m.confidence, 3),
             "samples": m.samples,
             "cooling_samples": m.cooling_samples,

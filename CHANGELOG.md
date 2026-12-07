@@ -4,6 +4,24 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-07
+
+### Added
+- Free heat term `g` in the thermal model: heat from sun, people, cooking
+  and appliances during the day (08:00–22:00). It is learned together with
+  the heat loss and heating power, and shown as the *Free heat gain* sensor
+  and in the card's learning section.
+
+### Changed
+- Free heat is assumed to be zero at night, so the nights determine the heat
+  loss. The old model read free heat as good insulation and underestimated
+  the heat loss by roughly 40% in a house with daytime gains, which made
+  optimal stop too early.
+- Optimal start, optimal stop and the card's prediction use free heat only
+  for intervals where it is expected the whole time.
+- A model saved by an earlier version keeps its learned values and sample
+  counts, and re-learns faster for a while.
+
 ## [0.4.0] - 2026-12-03
 
 ### Added

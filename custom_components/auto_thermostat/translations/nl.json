@@ -76,6 +76,9 @@
       "heating_power": {
         "name": "Verwarmingsvermogen"
       },
+      "free_heat_gain": {
+        "name": "Gratis warmte (zon, mensen)"
+      },
       "confidence": {
         "name": "Modelzekerheid"
       },

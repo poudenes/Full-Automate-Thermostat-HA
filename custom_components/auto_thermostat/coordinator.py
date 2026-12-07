@@ -42,7 +42,7 @@ from .const import (
     SAMPLE_INTERVAL_SECONDS,
     STORAGE_VERSION,
 )
-from .model import ThermalModel
+from .model import ThermalModel, is_daytime
 from .planner import Decision, decide
 
 _LOGGER = logging.getLogger(__name__)
@@ -142,10 +142,11 @@ class AutoThermostatCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             t_out=fmean(w.t_out),
             heating_fraction=fmean(w.heating),
             hours=(now - w.started).total_seconds() / 3600,
+            daytime=is_daytime(w.started + (now - w.started) / 2),
         )
         _LOGGER.debug(
-            "window %s -> %s, used=%s, k=%.4f h=%.3f", w.t_in_start, t_in, used,
-            self.model.k, self.model.h,
+            "window %s -> %s, used=%s, k=%.4f h=%.3f g=%.3f", w.t_in_start, t_in, used,
+            self.model.k, self.model.h, self.model.g,
         )
         self.window = Window(started=now, t_in_start=t_in, last_tick=now)
         self._schedule_save()
@@ -228,7 +229,8 @@ class AutoThermostatCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             "decision": d,
             "heat_up_minutes_now": (
                 round(self.model.heat_up_hours(
-                    t_in, self._opt(CONF_COMFORT_TEMP, DEFAULT_COMFORT_TEMP), t_out
+                    t_in, self._opt(CONF_COMFORT_TEMP, DEFAULT_COMFORT_TEMP), t_out,
+                    self.model.gain_at(now),
                 ) * 60, 1)
                 if t_in is not None and t_out is not None else None
             ),

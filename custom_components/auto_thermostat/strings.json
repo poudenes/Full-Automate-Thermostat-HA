@@ -76,6 +76,9 @@
       "heating_power": {
         "name": "Heating power"
       },
+      "free_heat_gain": {
+        "name": "Free heat gain"
+      },
       "confidence": {
         "name": "Model confidence"
       },
