@@ -54,6 +54,9 @@ STATUS_ATTRIBUTES = frozenset(
         "day_end_hour", "dead_time",
         "equilibrium_now", "confidence", "samples", "cooling_samples",
         "heating_samples", "cooling_samples_target", "heating_samples_target",
+        "s", "sun_enabled", "sun_input", "sunny", "light", "sun_elevation",
+        "sun_azimuth", "window_azimuth", "sun_threshold", "sun_end",
+        "sun_heat_now", "skyline", "sun_path",
     }
 )
 
@@ -62,6 +65,12 @@ def _finite(value: float | None, digits: int = 3) -> float | None:
     if value is None or math.isinf(value) or math.isnan(value):
         return None
     return round(value, digits)
+
+
+def _sun_heat_now(c: AutoThermostatCoordinator) -> float | None:
+    if not c.sun.enabled or c.sun_reading is None:
+        return None
+    return _finite(c.model.s * c.sun_reading.sun_input, 3)
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -127,6 +136,28 @@ SENSORS: tuple[AutoSensorDescription, ...] = (
         state_class=SensorStateClass.MEASUREMENT,
         entity_category=EntityCategory.DIAGNOSTIC,
         value=lambda c: _finite(c.model.g, 3),
+    ),
+    AutoSensorDescription(
+        key="sun_heat_gain",
+        native_unit_of_measurement="°C/h",
+        state_class=SensorStateClass.MEASUREMENT,
+        value=lambda c: _sun_heat_now(c),
+    ),
+    AutoSensorDescription(
+        key="sun_on_windows",
+        native_unit_of_measurement="%",
+        state_class=SensorStateClass.MEASUREMENT,
+        value=lambda c: (
+            round(c.sun_reading.sun_input * 100, 1)
+            if c.sun.enabled and c.sun_reading else None
+        ),
+    ),
+    AutoSensorDescription(
+        key="sun_heat_full",
+        native_unit_of_measurement="°C/h",
+        state_class=SensorStateClass.MEASUREMENT,
+        entity_category=EntityCategory.DIAGNOSTIC,
+        value=lambda c: _finite(c.model.s, 3) if c.sun.enabled else None,
     ),
     AutoSensorDescription(
         key="confidence",
@@ -209,4 +240,28 @@ class AutoSensor(AutoThermostatEntity, SensorEntity):
             "heating_samples": m.heating_samples,
             "cooling_samples_target": COOLING_SAMPLES_TARGET,
             "heating_samples_target": HEATING_SAMPLES_TARGET,
+            **self._sun_attributes(),
+        }
+
+    def _sun_attributes(self) -> dict[str, Any]:
+        c = self.coordinator
+        sun = c.sun
+        r = c.sun_reading
+        if not sun.enabled:
+            return {"sun_enabled": False}
+        now = dt_util.now()
+        return {
+            "sun_enabled": True,
+            "s": _finite(c.model.s, 3),
+            "sun_input": _finite(r.sun_input, 3) if r else None,
+            "sunny": r.sunny if r else None,
+            "light": _finite(r.light, 0) if r and r.light is not None else None,
+            "sun_elevation": _finite(r.elevation, 1) if r else None,
+            "sun_azimuth": _finite(r.azimuth, 1) if r else None,
+            "window_azimuth": sun.facing,
+            "sun_threshold": sun.threshold,
+            "sun_heat_now": _sun_heat_now(c),
+            "sun_end": sun.sun_end(now) if r and r.sunny else None,
+            "skyline": sun.skyline.columns(sun.facing),
+            "sun_path": sun.day_path(now),
         }

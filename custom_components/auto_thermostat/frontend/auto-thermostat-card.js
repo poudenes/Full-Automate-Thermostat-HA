@@ -10,7 +10,7 @@
  */
 
 (() => {
-const CARD_VERSION = "0.5.0";
+const CARD_VERSION = "0.6.0";
 
 const I18N = {
   en: {
@@ -71,6 +71,20 @@ const I18N = {
     h_unit: "h",
     min_unit: "min",
     no_entity: "No Full Automate Thermostat status entity found.",
+    sun: {
+      title: "Sun on the windows",
+      on_windows: "Sun on the windows",
+      heat_now: "Sun heat now",
+      heat_full: "Sun heat at full sun",
+      light: "Light inside",
+      leaves: "Sun leaves the windows",
+      sunny: "Sun is shining in",
+      not_sunny: "No sun inside",
+      skyline: "Learned skyline",
+      prior: "Estimate (not learned yet)",
+      path: "Sun path today",
+      dirs: ["N", "NE", "E", "SE", "S", "SW", "W", "NW"],
+    },
   },
   nl: {
     title: "Slim stoken",
@@ -130,6 +144,20 @@ const I18N = {
     h_unit: "u",
     min_unit: "min",
     no_entity: "Geen Full Automate Thermostat status-entiteit gevonden.",
+    sun: {
+      title: "Zon op de ramen",
+      on_windows: "Zon op de ramen",
+      heat_now: "Zonnewarmte nu",
+      heat_full: "Zonnewarmte bij volle zon",
+      light: "Licht binnen",
+      leaves: "Zon weg van de ramen",
+      sunny: "Zon schijnt binnen",
+      not_sunny: "Geen zon binnen",
+      skyline: "Geleerde skyline",
+      prior: "Schatting (nog niet geleerd)",
+      path: "Zonnebaan vandaag",
+      dirs: ["N", "NO", "O", "ZO", "Z", "ZW", "W", "NW"],
+    },
   },
 };
 
@@ -143,6 +171,7 @@ const FORM_LABELS = {
     show_header: "Header",
     show_chart: "Timeline",
     show_learning: "Learning",
+    show_sun: "Sun",
     line_settings: "Line settings",
     inside_color: "Inside colour", inside_line: "Inside line",
     predicted_color: "Predicted colour", predicted_line: "Predicted line",
@@ -294,6 +323,7 @@ class AutoThermostatCard extends HTMLElement {
             { name: "show_header", selector: { boolean: {} } },
             { name: "show_chart", selector: { boolean: {} } },
             { name: "show_learning", selector: { boolean: {} } },
+            { name: "show_sun", selector: { boolean: {} } },
           ],
         },
         {
@@ -319,6 +349,7 @@ class AutoThermostatCard extends HTMLElement {
       show_header: true,
       show_chart: true,
       show_learning: true,
+      show_sun: true,
       ...(config || {}),
     };
     this._history = null;
@@ -389,7 +420,8 @@ class AutoThermostatCard extends HTMLElement {
     return (
       (this._config.show_header ? 3 : 0) +
       (this._config.show_chart ? 5 : 0) +
-      (this._config.show_learning ? 4 : 0)
+      (this._config.show_learning ? 4 : 0) +
+      (this._config.show_sun ? 4 : 0)
     );
   }
 
@@ -525,10 +557,18 @@ class AutoThermostatCard extends HTMLElement {
     const g = num(a.g) || 0;
     const dayStart = num(a.day_start_hour) ?? 8;
     const dayEnd = num(a.day_end_hour) ?? 22;
-    // free heat (sun, people) only during the day
+    // free heat (people, appliances) only during the day; the sun only
+    // while it shines now, for at most two hours, along today's sun path
+    const s = num(a.s) || 0;
+    const path = Array.isArray(a.sun_path) ? a.sun_path : [];
+    const sunAt = (ms) => {
+      if (!a.sunny || !s || !path.length || ms - now > 2 * HOUR) return 0;
+      // the path has one point per 15 minutes while the sun is up
+      return this._sunPointAt(path, ms, now, a);
+    };
     const gainAt = (ms) => {
       const hour = new Date(ms).getHours();
-      return hour >= dayStart && hour < dayEnd ? g : 0;
+      return (hour >= dayStart && hour < dayEnd ? g : 0) + s * sunAt(ms);
     };
     const stepH = 5 / 60;
     const points = [{ t: now, v: t }];
@@ -552,6 +592,20 @@ class AutoThermostatCard extends HTMLElement {
       points.push({ t: ms, v: t });
     }
     return points;
+  }
+
+  /* Potential sun on the windows at a moment, from today's sun path. The path
+     only lists points while the sun is up, so find the point closest in
+     azimuth to where the sun will be (it moves ~15° per hour). */
+  _sunPointAt(path, ms, now, a) {
+    const az0 = num(a.sun_azimuth);
+    if (az0 === null) return 0;
+    const az = az0 + ((ms - now) / HOUR) * 15;
+    let best = null;
+    for (const p of path) {
+      if (best === null || Math.abs(p[0] - az) < Math.abs(best[0] - az)) best = p;
+    }
+    return best && Math.abs(best[0] - az) < 6 ? best[2] : 0;
   }
 
   /* -------------------------------------------------------------- render */
@@ -586,6 +640,7 @@ class AutoThermostatCard extends HTMLElement {
     if (this._config.show_header) parts.push(this._header(st, a));
     if (this._config.show_chart) parts.push(this._chart(a));
     if (this._config.show_learning) parts.push(this._learning(a));
+    if (this._config.show_sun && a.sun_enabled) parts.push(this._sun(a));
     this._wrap.innerHTML = parts.join("");
     const toggle = this._wrap.querySelector(".toggle");
     if (toggle) {
@@ -954,6 +1009,88 @@ class AutoThermostatCard extends HTMLElement {
     hit.addEventListener("pointerleave", hide);
   }
 
+  /* ------------------------------------------------------------------- sun */
+  _sun(a) {
+    const T = this._t.sun;
+    const facing = num(a.window_azimuth) ?? 180;
+    const W = 360, H = 150, padL = 26, padB = 18, padT = 6;
+    const elMax = Math.max(30, ...((a.sun_path || []).map((p) => p[1] + 5)));
+    const x = (az) => padL + ((az - (facing - 90)) / 180) * (W - padL - 4);
+    const y = (el) => padT + (1 - Math.min(el, elMax) / elMax) * (H - padT - padB);
+    const inView = (az) => az >= facing - 90 && az <= facing + 90;
+    const norm = (az) => {
+      let v = az;
+      while (v < facing - 180) v += 360;
+      while (v > facing + 180) v -= 360;
+      return v;
+    };
+    // skyline: grey below `lower` (buildings), grey above `upper` (overhang)
+    const cols = (a.skyline || []).map((c) => ({ ...c, az: norm(c.az) })).filter((c) => inView(c.az));
+    cols.sort((p, q) => p.az - q.az);
+    const half = 5;
+    const blocks = cols.map((c) => {
+      const x0 = x(Math.max(c.az - half, facing - 90));
+      const x1 = x(Math.min(c.az + half, facing + 90));
+      const cls = c.learned ? "sky-block learned" : "sky-block";
+      if (c.lower === null) return "";
+      const low = c.lower;
+      let out = `<rect class="${cls}" x="${x0}" y="${y(low)}" width="${x1 - x0}" height="${y(0) - y(low)}"/>`;
+      if (c.upper !== null && c.upper !== undefined && c.upper < elMax) {
+        out += `<rect class="${cls}" x="${x0}" y="${y(elMax)}" width="${x1 - x0}" height="${y(c.upper) - y(elMax)}"/>`;
+      }
+      return out;
+    }).join("");
+    const pts = (a.sun_path || []).map((p) => ({ az: norm(p[0]), el: p[1], pot: p[2] })).filter((p) => inView(p.az));
+    const path = pts.map((p) => `<circle class="path-dot${p.pot > 0.02 ? " lit" : ""}" cx="${x(p.az)}" cy="${y(p.el)}" r="${p.pot > 0.02 ? 2.6 : 1.8}"/>`).join("");
+    const el = num(a.sun_elevation);
+    const az = num(a.sun_azimuth);
+    let sunDot = "";
+    if (el !== null && az !== null && el > 0 && inView(norm(az))) {
+      sunDot = `<circle class="sun-dot${a.sunny ? " sunny" : ""}" cx="${x(norm(az))}" cy="${y(el)}" r="7"/>`;
+    }
+    const grid = [10, 20, 30, 40, 50, 60].filter((v) => v < elMax).map((v) =>
+      `<line class="sky-grid" x1="${padL}" x2="${W - 4}" y1="${y(v)}" y2="${y(v)}"/><text class="sky-label" x="${padL - 4}" y="${y(v) + 3}" text-anchor="end">${v}°</text>`
+    ).join("");
+    const dirs = [-90, -45, 0, 45, 90].map((d) => {
+      const azd = ((facing + d) % 360 + 360) % 360;
+      const name = T.dirs[Math.round(azd / 45) % 8];
+      return `<text class="sky-label" x="${x(facing + d)}" y="${H - 4}" text-anchor="middle">${name}</text>`;
+    }).join("");
+    const pct = num(a.sun_input);
+    const heatNow = num(a.sun_heat_now);
+    const s = num(a.s);
+    const light = num(a.light);
+    const end = toMs(a.sun_end);
+    const stat = (label, value) => `
+      <div class="stat"><div class="stat-value">${value}</div><div class="stat-label">${label}</div></div>`;
+    return `
+      <div class="sun-section">
+        <div class="section-title">${T.title}
+          <span class="sun-state${a.sunny ? " on" : ""}">${a.sunny ? T.sunny : T.not_sunny}</span>
+        </div>
+        <svg class="sky" viewBox="0 0 ${W} ${H}">
+          ${grid}
+          <line class="sky-ground" x1="${padL}" x2="${W - 4}" y1="${y(0)}" y2="${y(0)}"/>
+          ${blocks}
+          ${path}
+          ${sunDot}
+          ${dirs}
+        </svg>
+        <div class="legend">
+          <span><svg class="swatch" width="14" height="10"><rect class="sky-block learned" width="14" height="10"/></svg>${T.skyline}</span>
+          <span><svg class="swatch" width="14" height="10"><rect class="sky-block" width="14" height="10"/></svg>${T.prior}</span>
+          <span><svg class="swatch" width="14" height="10"><circle class="path-dot lit" cx="7" cy="5" r="3"/></svg>${T.path}</span>
+        </div>
+        <div class="stats">
+          ${stat(T.on_windows, pct !== null ? `${Math.round(pct * 100)}%` : "–")}
+          ${stat(T.heat_now, heatNow !== null ? `+${heatNow.toFixed(2)} °/${this._t.h_unit}` : "–")}
+          ${stat(T.heat_full, s !== null ? `+${s.toFixed(2)} °/${this._t.h_unit}` : "–")}
+          ${stat(T.light, light !== null ? `${Math.round(light).toLocaleString()} lx` : "–")}
+          ${end !== null ? stat(T.leaves, this._time(end)) : ""}
+        </div>
+      </div>`;
+  }
+
   /* -------------------------------------------------------------- learning */
   _learning(a) {
     const T = this._t;
@@ -962,8 +1099,8 @@ class AutoThermostatCard extends HTMLElement {
     const circ = 2 * Math.PI * r;
     const cool = num(a.cooling_samples) || 0;
     const heat = num(a.heating_samples) || 0;
-    const coolT = num(a.cooling_samples_target) || 48;
-    const heatT = num(a.heating_samples_target) || 24;
+    const coolT = num(a.cooling_samples_target) || 8;
+    const heatT = num(a.heating_samples_target) || 12;
     const k = num(a.k);
     const h = num(a.h);
     const halfLife = k ? (Math.LN2 / k) : null;
@@ -1155,6 +1292,22 @@ const STYLE = `
   .stat { border-radius: 12px; padding: 10px; background: color-mix(in srgb, var(--secondary-text-color) 8%, transparent); }
   .stat-value { font-weight: 600; font-size: 1.05em; color: var(--primary-text-color); }
   .stat-label { font-size: 0.75em; color: var(--secondary-text-color); overflow-wrap: anywhere; }
+
+  .sun-section { margin-top: 18px; }
+  .sun-state { float: right; font-weight: 500; font-size: 0.8em; padding: 2px 10px; border-radius: 999px;
+    color: var(--secondary-text-color); background: color-mix(in srgb, var(--secondary-text-color) 12%, transparent); }
+  .sun-state.on { color: #7a4f00; background: #ffd54f; }
+  .sky { width: 100%; height: auto; max-height: 220px; display: block; border-radius: 12px;
+    background: linear-gradient(180deg, color-mix(in srgb, #4fc3f7 22%, transparent), color-mix(in srgb, #4fc3f7 6%, transparent)); }
+  .sky-grid { stroke: var(--secondary-text-color); stroke-width: .5; opacity: .25; }
+  .sky-ground { stroke: var(--secondary-text-color); stroke-width: 1; opacity: .6; }
+  .sky-label { fill: var(--secondary-text-color); font-size: 9px; }
+  .sky-block { fill: color-mix(in srgb, var(--secondary-text-color) 22%, transparent); }
+  .sky-block.learned { fill: color-mix(in srgb, var(--secondary-text-color) 55%, transparent); }
+  .path-dot { fill: var(--secondary-text-color); opacity: .45; }
+  .path-dot.lit { fill: #ffb300; opacity: .9; }
+  .sun-dot { fill: #bdbdbd; stroke: var(--card-background-color, #fff); stroke-width: 2; }
+  .sun-dot.sunny { fill: #ffca28; filter: drop-shadow(0 0 6px #ffca28); }
 
   @container (max-width: 420px) {
     .tiles { grid-template-columns: repeat(2, 1fr); }

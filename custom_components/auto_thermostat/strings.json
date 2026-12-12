@@ -18,8 +18,18 @@
           "eco_temp": "Eco temperature",
           "allowed_drop": "Allowed drop before comfort ends (optimal stop)",
           "max_preheat_hours": "Maximum preheat time",
-          "learning_window_minutes": "Learning window",
+          "learning_window_minutes": "Minimum learning window",
           "min_confidence": "Minimum model confidence before taking control (0-1)"
+        }
+      },
+      "sun": {
+        "title": "Sun",
+        "description": "With light sensors the sun gets its own term in the model: the controller learns how much the sun warms your home and which parts of the sky your windows can see (buildings, balconies). Leave the light sensors empty to skip this.",
+        "data": {
+          "light_sensors": "Light sensors in the rooms (lux or W/m²), optional",
+          "window_azimuth": "Direction the windows face (0 = north, 90 = east, 180 = south, 270 = west)",
+          "floor": "Floor the home is on (0 = ground floor)",
+          "sun_threshold": "Light level that means the sun is shining in"
         }
       }
     },
@@ -41,8 +51,12 @@
           "eco_temp": "Eco temperature",
           "allowed_drop": "Allowed drop before comfort ends (optimal stop)",
           "max_preheat_hours": "Maximum preheat time",
-          "learning_window_minutes": "Learning window",
-          "min_confidence": "Minimum model confidence before taking control (0-1)"
+          "learning_window_minutes": "Minimum learning window",
+          "min_confidence": "Minimum model confidence before taking control (0-1)",
+          "light_sensors": "Light sensors in the rooms (lux or W/m²), optional",
+          "window_azimuth": "Direction the windows face (0 = north, 90 = east, 180 = south, 270 = west)",
+          "floor": "Floor the home is on (0 = ground floor)",
+          "sun_threshold": "Light level that means the sun is shining in"
         }
       }
     }
@@ -84,6 +98,15 @@
       },
       "learning_samples": {
         "name": "Learning samples"
+      },
+      "sun_heat_gain": {
+        "name": "Sun heat gain"
+      },
+      "sun_on_windows": {
+        "name": "Sun on the windows"
+      },
+      "sun_heat_full": {
+        "name": "Sun heat at full sun"
       }
     },
     "switch": {

@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import logging
-from statistics import fmean
 from typing import Any
 
 from homeassistant.components.climate import (
@@ -25,38 +23,36 @@ from .const import (
     CONF_CLIMATE,
     CONF_COMFORT_TEMP,
     CONF_ECO_TEMP,
+    CONF_FLOOR,
     CONF_HEATING,
     CONF_INSIDE,
+    CONF_LIGHT_SENSORS,
     CONF_MAX_PREHEAT,
     CONF_MIN_CONFIDENCE,
     CONF_OUTSIDE,
     CONF_SCHEDULE,
+    CONF_SUN_THRESHOLD,
     CONF_WINDOW,
+    CONF_WINDOW_AZIMUTH,
     DEFAULT_ALLOWED_DROP,
     DEFAULT_COMFORT_TEMP,
     DEFAULT_ECO_TEMP,
+    DEFAULT_FLOOR,
     DEFAULT_MAX_PREHEAT,
     DEFAULT_MIN_CONFIDENCE,
+    DEFAULT_SUN_THRESHOLD,
     DEFAULT_WINDOW,
+    DEFAULT_WINDOW_AZIMUTH,
     DOMAIN,
     SAMPLE_INTERVAL_SECONDS,
     STORAGE_VERSION,
 )
-from .model import ThermalModel, is_daytime
+from .learning import Sample, WindowCollector
+from .model import ThermalModel
 from .planner import Decision, decide
+from .solar import LUX_PER_WATT, SunReading, SunTracker
 
 _LOGGER = logging.getLogger(__name__)
-
-
-@dataclass
-class Window:
-    """One learning interval."""
-
-    started: datetime
-    t_in_start: float
-    t_out: list[float] = field(default_factory=list)
-    heating: list[float] = field(default_factory=list)
-    last_tick: datetime | None = None
 
 
 class AutoThermostatCoordinator(DataUpdateCoordinator[dict[str, Any]]):
@@ -73,7 +69,16 @@ class AutoThermostatCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         self._store: Store = Store(hass, STORAGE_VERSION, f"{DOMAIN}.{entry.entry_id}")
         self.model = ThermalModel()
         self.active = False  # shadow mode until the user flips the switch
-        self.window: Window | None = None
+        self.collector = WindowCollector(self._opt(CONF_WINDOW, DEFAULT_WINDOW))
+        self.sun = SunTracker(
+            latitude=hass.config.latitude,
+            longitude=hass.config.longitude,
+            facing=float(self._opt(CONF_WINDOW_AZIMUTH, DEFAULT_WINDOW_AZIMUTH)),
+            floor=float(self._opt(CONF_FLOOR, DEFAULT_FLOOR)),
+            threshold=float(self._opt(CONF_SUN_THRESHOLD, DEFAULT_SUN_THRESHOLD)),
+            enabled=bool(self._opt(CONF_LIGHT_SENSORS, [])),
+        )
+        self.sun_reading: SunReading | None = None
         self.decision: Decision | None = None
         self._last_set: float | None = None
         self._last_set_at: datetime | None = None
@@ -88,10 +93,16 @@ class AutoThermostatCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         stored = await self._store.async_load() or {}
         self.model = ThermalModel.from_dict(stored.get("model"))
         self.active = bool(stored.get("active", False))
+        self.sun.load(stored.get("sun"))
 
     def _schedule_save(self) -> None:
         self._store.async_delay_save(
-            lambda: {"model": self.model.as_dict(), "active": self.active}, 30
+            lambda: {
+                "model": self.model.as_dict(),
+                "active": self.active,
+                "sun": self.sun.as_dict(),
+            },
+            30,
         )
 
     async def async_set_active(self, active: bool) -> None:
@@ -113,6 +124,19 @@ class AutoThermostatCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         except (TypeError, ValueError):
             return None
 
+    def _light_values(self) -> list[float]:
+        """Light levels in lux; sensors in W/m² are converted."""
+        values = []
+        for entity_id in self._opt(CONF_LIGHT_SENSORS, []) or []:
+            state = self.hass.states.get(entity_id)
+            value = self._float(entity_id)
+            if state is None or value is None:
+                continue
+            if "W" in str(state.attributes.get("unit_of_measurement", "")):
+                value *= LUX_PER_WATT
+            values.append(value)
+        return values
+
     def _schedule(self) -> tuple[bool, datetime | None]:
         entity_id = self._opt(CONF_SCHEDULE)
         state = self.hass.states.get(entity_id) if entity_id else None
@@ -124,32 +148,32 @@ class AutoThermostatCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         return state.state == STATE_ON, nxt
 
     # ------------------------------------------------------------ learning
-    def _learn(self, now: datetime, t_in: float, t_out: float, heating: float) -> None:
-        window_len = timedelta(minutes=self._opt(CONF_WINDOW, DEFAULT_WINDOW))
-        w = self.window
-        gap = w is not None and w.last_tick and now - w.last_tick > timedelta(minutes=5)
-        if w is None or gap:
-            self.window = Window(started=now, t_in_start=t_in, last_tick=now)
-            return
-        w.t_out.append(t_out)
-        w.heating.append(heating)
-        w.last_tick = now
-        if now - w.started < window_len:
-            return
+    def _learn(
+        self, now: datetime, t_in: float, t_out: float, heating: bool, sun: float
+    ) -> None:
+        samples = self.collector.tick(now, t_in, t_out, heating, sun)
+        for sample in samples:
+            self._learn_sample(sample)
+        if samples:
+            self._schedule_save()
+
+    def _learn_sample(self, sample: Sample) -> None:
         used = self.model.learn(
-            t_in_start=w.t_in_start,
-            t_in_end=t_in,
-            t_out=fmean(w.t_out),
-            heating_fraction=fmean(w.heating),
-            hours=(now - w.started).total_seconds() / 3600,
-            daytime=is_daytime(w.started + (now - w.started) / 2),
+            t_in_start=sample.t_in_start,
+            t_in_end=sample.t_in_end,
+            t_out=sample.t_out,
+            heating_fraction=sample.heating_fraction,
+            hours=sample.hours,
+            daytime=sample.day_fraction,
+            sun=sample.sun,
         )
         _LOGGER.debug(
-            "window %s -> %s, used=%s, k=%.4f h=%.3f g=%.3f", w.t_in_start, t_in, used,
-            self.model.k, self.model.h, self.model.g,
+            "%s window %.2f -> %.2f in %.2f h (u=%.2f sun=%.2f), used=%s, "
+            "k=%.4f h=%.3f g=%.3f s=%.3f",
+            sample.kind, sample.t_in_start, sample.t_in_end, sample.hours,
+            sample.heating_fraction, sample.sun, used,
+            self.model.k, self.model.h, self.model.g, self.model.s,
         )
-        self.window = Window(started=now, t_in_start=t_in, last_tick=now)
-        self._schedule_save()
 
     # ------------------------------------------------------------- control
     async def _control(self, now: datetime, decision: Decision, in_comfort: bool,
@@ -202,9 +226,17 @@ class AutoThermostatCoordinator(DataUpdateCoordinator[dict[str, Any]]):
         heating = self._float(self._opt(CONF_HEATING))
         in_comfort, next_change = self._schedule()
 
+        self.sun_reading = self.sun.update(now, self._light_values())
+        if self.sun.enabled:
+            self.model.sun_forecast = lambda moment: self.sun.forecast(moment, now)
+        else:
+            self.model.sun_forecast = None
+        if self.sun.enabled and now.minute % 15 == 0:
+            self._schedule_save()  # keep what the skyline learned
+
         status = "waiting_for_sensors"
         if t_in is not None and t_out is not None and heating is not None:
-            self._learn(now, t_in, t_out, 1.0 if heating > 0 else 0.0)
+            self._learn(now, t_in, t_out, heating > 0, self.sun_reading.sun_input)
             self.decision = decide(
                 now=now,
                 model=self.model,

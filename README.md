@@ -25,7 +25,7 @@ while the house spends more time at a lower temperature and loses less heat.
 The house is modelled as one thermal mass:
 
 ```
-dT_in/dt = -k · (T_in − T_out) + h · u + g · d
+dT_in/dt = -k · (T_in − T_out) + h · u + g · d + s · S
 ```
 
 | Symbol | Meaning |
@@ -35,6 +35,8 @@ dT_in/dt = -k · (T_in − T_out) + h · u + g · d
 | `u` | fraction of the time the heating was on (0..1) |
 | `g` | free heat (°C/h) during the day: sun, people, cooking, appliances |
 | `d` | 1 during the day (08:00–22:00), 0 at night |
+| `s` | sun heat (°C/h): how fast a full sun straight onto the windows warms the house (only with light sensors) |
+| `S` | sun on the windows right now, 0..1 (see [Sun](#sun)) |
 
 Free heat is assumed to be zero at night. The nights then show how fast the
 house really loses heat, and the days how much free heat comes in. Without
@@ -43,10 +45,63 @@ stop heating too early. Plans only count on free heat for an interval when it
 is expected during the whole interval, so a night preheat never relies on
 sunshine that comes later.
 
-Every learning window (default 30 minutes) one sample is added to a recursive
-least squares estimator. A slow forgetting factor lets the model follow the
-seasons. Samples with impossible rates (open door, sunshine, cooking) are
-rejected.
+Samples are added to a recursive least squares estimator. A slow forgetting
+factor (about ten days of data) lets the model follow the seasons. Samples
+with impossible rates are rejected, and a sample far off the model (strong
+sun, an open door) can only move it a little.
+
+### Sun
+
+With light sensors in the rooms (for example the lux sensor of a motion
+sensor), the sun gets its own term in the model. Without them, sunshine is
+part of the average free heat `g`.
+
+Three things decide how much heat the sun brings in:
+
+1. **Where the sun is.** Its elevation and azimuth follow from the time and
+   your home's location, so summer and winter are taken into account by
+   themselves. A low winter sun shines straight onto a window facing south
+   and brings in much more heat than a high summer sun.
+2. **Whether the sun shines in.** When the sun is up and the light level is
+   above the *sun threshold* (default 2500 lx), the sun is shining in. With
+   the sun down, light comes from lamps and is ignored.
+3. **Whether something is in the way.** Buildings across the street, a
+   balcony above, trees. This **skyline** is learned: the sky is divided into
+   cells of 10° × 2°. Sun measured inside proves that the windows see a cell.
+   No sun inside on two different days while the sky was clear (sun measured
+   shortly before or after) shows that something is in the way. Until a cell
+   is learned, an estimate from the *floor* your home is on is used. Evidence
+   slowly fades, so the skyline follows the seasons.
+
+From this, `S` is the strength of a clear sun (weaker when low) × how straight
+it shines onto the glass × whether the windows see it. The model learns `s`:
+how many °C/h a full sun warms your home.
+
+Plans count on the sun only while it shines now, for at most two hours, and
+never after it goes behind the skyline. So the controller can stop heating
+earlier on a sunny afternoon, but it never skips preheating because of sun
+that might come.
+
+### Learning windows
+
+Learning windows follow the heating, not the clock:
+
+- **Edges at the steps of the reading.** Many thermostats report in 0.5 °C
+  steps. The moment the reading steps from 17.0 to 16.5, the real temperature
+  is 16.75, so every window starts and ends at a step and uses that midpoint.
+  That is far more precise than the reading itself.
+- **Heating windows include the afterglow.** Radiators keep giving off heat
+  after a burn, and the thermostat sees it late: most of the rise often comes
+  after the heating has stopped. A window with heating ends only at a step at
+  least an hour after the last burn, so the whole effect of the heat is in it.
+  With a thermostat that cycles around a fixed setpoint, that is one cycle.
+- **Cooling windows start after the afterglow**, so they show the clean heat
+  loss.
+
+Windows last at least the *Minimum learning window* (default 60 minutes). With
+fixed 30-minute windows (before 0.6.0) the rise after a burn landed in a
+window "without heating", which made the heating power look several times too
+low and the confidence jump up and down.
 
 From the model the controller derives:
 
@@ -138,8 +193,17 @@ Step 1 selects the thermostat, the three sensors and the schedule. Step 2 sets:
 | Eco temperature | 16 °C | Setpoint while the schedule is off |
 | Allowed drop | 0.5 °C | How far the temperature may drop at the end of a comfort period (optimal stop) |
 | Maximum preheat time | 4 h | Upper limit for the preheat duration |
-| Learning window | 30 min | Length of one learning sample. Use longer windows for thermostats that report in 0.5 °C steps |
+| Minimum learning window | 60 min | Shortest learning sample; windows follow the heating and are often longer (see [Learning windows](#learning-windows)) |
 | Minimum confidence | 0.6 | Model confidence (0–1) required before the controller acts |
+
+Step 3 (optional) sets up the sun:
+
+| Option | Default | Description |
+|---|---|---|
+| Light sensors | – | Light sensors in the rooms (lux, or W/m²). The highest value counts. Leave empty to skip the sun |
+| Direction of the windows | 180° | 0 = north, 90 = east, 180 = south, 270 = west |
+| Floor | 0 | Floor your home is on (0 = ground floor), for the first estimate of the skyline |
+| Sun threshold | 2500 lx | Light level inside that means the sun is shining in |
 
 All settings can be changed later via **Configure** on the integration.
 
@@ -168,6 +232,9 @@ All settings can be changed later via **Configure** on the integration.
 | Heat loss coefficient | Learned `k` (diagnostic) |
 | Heating power | Learned `h` (diagnostic) |
 | Free heat gain | Learned `g`, free heat during the day (diagnostic) |
+| Sun heat gain | How fast the sun warms the house right now (°C/h) |
+| Sun on the windows | `S` right now, 0–100 % |
+| Sun heat at full sun | Learned `s` (diagnostic) |
 | Model confidence | 0–100 % (diagnostic) |
 | Learning samples | Number of samples used (diagnostic) |
 | Active control (switch) | Off = shadow mode, on = the controller sets the thermostat |
@@ -197,6 +264,12 @@ The card shows the whole process in one view:
 - **Learning**: model confidence, learning progress for cooling and heating
   samples, and the learned parameters (heat loss, heating power, half-life of
   cooling, maximum reachable temperature, current heat-up time).
+- **Sun** (with light sensors): a sky chart in front of your windows with the
+  learned skyline, today's sun path and where the sun is now, plus the sun on
+  the windows, the sun heat now and at full sun, the light level inside and
+  when the sun leaves the windows.
+
+  ![Sun section](docs/sun-card.png)
 
 Add it via **Edit dashboard → Add card → Full Automate Thermostat**, or in YAML:
 
@@ -216,6 +289,7 @@ All options are optional:
 | `show_header` | `true` | Show the header section |
 | `show_chart` | `true` | Show the timeline |
 | `show_learning` | `true` | Show the learning section |
+| `show_sun` | `true` | Show the sun section (only with light sensors) |
 | `line_settings` | – | Colour and line style per timeline series, see below |
 
 ### Line settings
@@ -332,10 +406,11 @@ logger:
 
 - Bootstrap the model from existing long-term statistics.
 - Learn dead time and overshoot after the heating stops.
-- Use the weather forecast instead of the current outdoor temperature.
+- Use the weather forecast instead of the current outdoor temperature, and
+  its cloud cover to plan with tomorrow's sun.
 - Per-room temperature sensors with learned offsets.
 - Learn occupancy from motion sensors and suggest a schedule.
-- Solar gain and wind.
+- Windows in more than one direction, and wind.
 
 ---
 

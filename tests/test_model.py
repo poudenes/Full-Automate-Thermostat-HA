@@ -112,12 +112,36 @@ class ModelTest(unittest.TestCase):
         }
         model = ThermalModel.from_dict(old)
         self.assertEqual(model.k, 0.0073)
-        self.assertEqual(model.h, 1.021)
+        # heating power from clock-aligned windows is not trusted: re-learned
+        self.assertEqual(model.h, model_mod.DEFAULT_H)
         self.assertEqual(model.g, 0.0)
-        self.assertEqual(len(model.p), 9)
-        self.assertEqual(model.cooling_samples, 164)
+        self.assertEqual(len(model.p), 16)
+        self.assertEqual(model.cooling_samples, 0)
+        self.assertEqual(model.confidence, 0.0)
+        self.assertEqual(model.version, model_mod.MODEL_VERSION)
         # still learns after migration
         self.assertTrue(model.learn(18, 17.9, 7, 0, 0.5, daytime=False))
+
+    def test_migrates_free_heat_model_without_version(self):
+        old = {
+            "k": 0.0096, "h": 0.377, "g": 0.069, "dead_time": 0.25,
+            "p": [1, 0, 0, 0, 1, 0, 0, 0, 1], "samples": 371,
+            "cooling_samples": 317, "heating_samples": 54, "mse": 0.73,
+        }
+        model = ThermalModel.from_dict(old)
+        self.assertEqual((model.k, model.g), (0.0096, 0.069))
+        self.assertEqual(model.h, model_mod.DEFAULT_H)
+        self.assertEqual(model.samples, 0)
+        # a current model is loaded as it is
+        clone = ThermalModel.from_dict(model.as_dict())
+        self.assertEqual(clone.as_dict(), model.as_dict())
+
+    def test_one_odd_window_moves_the_model_only_a_little(self):
+        model = ThermalModel(k=0.01, h=1.5, g=0.1, mse=0.01)
+        model.p = [1e-4, 0, 0, 0, 0, 1e-2, 0, 0, 0, 0, 1e-2, 0, 0, 0, 0, 1e-2]
+        # strong sun: +1.5 °C in an hour without heating
+        model.learn(17.5, 19.0, 9.0, 0.0, 1.0, daytime=1.0)
+        self.assertLess(abs(model.g - 0.1), 0.05)
 
     def test_free_heat_only_counts_when_it_covers_the_interval(self):
         model = ThermalModel(g=0.3)

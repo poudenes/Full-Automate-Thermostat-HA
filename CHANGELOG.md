@@ -4,6 +4,48 @@ All notable changes to this project are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-12
+
+### Added
+- Sun: with light sensors in the rooms the model gets a sun term `s`. The sun
+  position (elevation and azimuth, so summer and winter), the direction of
+  the windows and a learned skyline (buildings, balcony, trees) decide how
+  much sun reaches the windows; the light level tells whether it shines.
+  Light while the sun is down (lamps) is ignored.
+- The skyline is learned per 10° × 2° of sky: sun measured inside proves the
+  windows see that part, no sun on two different clear days shows something
+  is in the way. A first estimate comes from the floor the home is on.
+- Plans count on sun heat while the sun shines, for at most two hours and
+  never after it goes behind the skyline.
+- New setup step *Sun* with light sensors, direction of the windows, floor
+  and sun threshold.
+- Sensors *Sun heat gain*, *Sun on the windows* and *Sun heat at full sun*.
+- Card: a sun section with a sky chart (learned skyline, today's sun path,
+  the sun now) and the sun figures. Option `show_sun`.
+
+### Changed
+- Learning windows follow the heating instead of the clock. A window with
+  heating lasts until an hour after the last burn, so the heat that radiators
+  give off after the burn is counted, and windows without heating only start
+  after that afterglow. With fixed 30-minute windows the heating power came
+  out several times too low (for example 0.4 instead of about 1.5 °C/h).
+- Window edges are placed at the steps of the temperature reading, where the
+  real temperature is known to within a few hundredths of a degree, instead
+  of using readings that can be a quarter of a degree off.
+- The confidence follows the prediction error over about a day and a half of
+  data instead of the last ten hours, so it no longer jumps up and down, and
+  needs 36 samples (8 without and 12 with heating) of the new, longer kind.
+- One window far off the model (strong sun, an open door) can only move the
+  model a little.
+- The *Learning window* option is now the *Minimum learning window*,
+  default 60 minutes.
+
+### Migration
+- A model saved by an earlier version keeps its heat loss and free heat, but
+  learns the heating power again from the default, and its sample counts
+  start from zero: the old counts and heating power came from the old
+  windows. Expect the confidence to be back above 60% after a few days.
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

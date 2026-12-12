@@ -18,8 +18,18 @@
           "eco_temp": "Eco-temperatuur",
           "allowed_drop": "Toegestane daling voor einde comfort (optimal stop)",
           "max_preheat_hours": "Maximale voorverwarmtijd",
-          "learning_window_minutes": "Leervenster",
+          "learning_window_minutes": "Minimaal leervenster",
           "min_confidence": "Minimale modelzekerheid voordat er gestuurd wordt (0-1)"
+        }
+      },
+      "sun": {
+        "title": "Zon",
+        "description": "Met lichtsensoren krijgt de zon een eigen plek in het model: de controller leert hoeveel de zon je huis opwarmt en welk deel van de lucht je ramen zien (gebouwen, balkons). Laat de lichtsensoren leeg om dit over te slaan.",
+        "data": {
+          "light_sensors": "Lichtsensoren in de kamers (lux of W/m²), optioneel",
+          "window_azimuth": "Richting van de ramen (0 = noord, 90 = oost, 180 = zuid, 270 = west)",
+          "floor": "Verdieping (0 = begane grond)",
+          "sun_threshold": "Lichtniveau waarboven de zon binnen schijnt"
         }
       }
     },
@@ -41,8 +51,12 @@
           "eco_temp": "Eco-temperatuur",
           "allowed_drop": "Toegestane daling voor einde comfort (optimal stop)",
           "max_preheat_hours": "Maximale voorverwarmtijd",
-          "learning_window_minutes": "Leervenster",
-          "min_confidence": "Minimale modelzekerheid voordat er gestuurd wordt (0-1)"
+          "learning_window_minutes": "Minimaal leervenster",
+          "min_confidence": "Minimale modelzekerheid voordat er gestuurd wordt (0-1)",
+          "light_sensors": "Lichtsensoren in de kamers (lux of W/m²), optioneel",
+          "window_azimuth": "Richting van de ramen (0 = noord, 90 = oost, 180 = zuid, 270 = west)",
+          "floor": "Verdieping (0 = begane grond)",
+          "sun_threshold": "Lichtniveau waarboven de zon binnen schijnt"
         }
       }
     }
@@ -84,6 +98,15 @@
       },
       "learning_samples": {
         "name": "Leermonsters"
+      },
+      "sun_heat_gain": {
+        "name": "Zonnewarmte nu"
+      },
+      "sun_on_windows": {
+        "name": "Zon op de ramen"
+      },
+      "sun_heat_full": {
+        "name": "Zonnewarmte bij volle zon"
       }
     },
     "switch": {
